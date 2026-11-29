@@ -71,9 +71,16 @@ const NAV_ITEMS = [
       // 之後新增的應付帳款子項目（廠商請款 / 匯款批次 等）都加在這裡
     ],
   },
-  { path: '/recruitment',     label: '人力招募', icon: '🧑‍💼', minRole: 'operation_staff', moduleKey: 'recruitment' },
-  { path: '/hr-tool',         label: '人事工具', icon: '🧾', minRole: 'operation_staff', moduleKey: 'hr_tool' },
-  { path: '/payroll',         label: '出勤薪資', icon: '📅', minRole: 'operation_staff', moduleKey: 'payroll' },
+  // 2026-11-29 Louis：「人力招募」先隱藏（頁面還在，網址 /recruitment 照樣能開）；人事工具＋出勤薪資收成一個「人資系統」下拉
+  {
+    key:   'hr',
+    label: '人資系統',
+    icon:  '👔',
+    children: [
+      { path: '/hr-tool', label: '人事工具', icon: '🧾', minRole: 'operation_staff', moduleKey: 'hr_tool' },
+      { path: '/payroll', label: '出勤薪資', icon: '📅', minRole: 'operation_staff', moduleKey: 'payroll' },
+    ],
+  },
   { path: '/regulations',     label: '規範管理', icon: '📘', minRole: 'operation_staff', moduleKey: 'regulations' },
   { path: '/sales-events',    label: '業績活動', icon: '📣', minRole: 'operation_staff', moduleKey: 'sales_events' },
   { path: '/quests',          label: '任務派發', icon: '📋', minRole: 'operation_staff', moduleKey: 'quests' },
@@ -201,6 +208,9 @@ export default function Layout({ children }) {
               // 群組：群組本身沒權限，但底下有任一子項有權限（例：公關部只開零用金）→ 群組還是要顯示
               if (Array.isArray(item.children) && item.moduleKey && !hasModule(item.moduleKey))
                 return item.children.some((c) => c.moduleKey && hasModule(c.moduleKey));
+              // 群組本身沒設 moduleKey（例：人資系統）：底下有任一子項有權限才顯示
+              if (Array.isArray(item.children) && !item.moduleKey)
+                return item.children.some((c) => (c.moduleKey ? hasModule(c.moduleKey) : (!c.minRole || hasRole(c.minRole))));
               if (item.moduleKey) return hasModule(item.moduleKey);
               // 沒有 moduleKey 才退回原本的 minRole 檢查（向下相容）
               return !item.minRole || hasRole(item.minRole);
@@ -228,7 +238,7 @@ export default function Layout({ children }) {
                     </button>
                     {isExpanded && (
                       <div style={{ paddingLeft: 16, marginTop: 2 }}>
-                        {item.children.filter(child => !item.moduleKey || hasModule(item.moduleKey) || (child.moduleKey && hasModule(child.moduleKey))).map(child => (
+                        {item.children.filter(child => (child.moduleKey ? hasModule(child.moduleKey) : (!item.moduleKey || hasModule(item.moduleKey)))).map(child => (
                           <NavLink
                             key={child.path}
                             to={child.path}
@@ -311,7 +321,7 @@ export default function Layout({ children }) {
       <main style={styles.main}>
         {children}
       </main>
-      <ReportFab hidden={reportOpen} onOpen={() => setReportOpen(true)} />
+      <ReportFab hidden={reportOpen || location.pathname.startsWith('/payroll')} onOpen={() => setReportOpen(true)} />   {/* 出勤薪資是 iframe，裡面自己有 🐞（含那邊的教學），這裡就不放，免得兩隻 */}
       {reportOpen && <ReportBug user={user} onClose={() => setReportOpen(false)} />}
     </div>
   );
