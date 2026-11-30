@@ -45,6 +45,7 @@ import PointRedeemPage      from './pages/pointRedemption/PointRedeemPage';
 import PointRedeemAdminPage from './pages/pointRedemption/PointRedeemAdminPage';
 import BasicDataPage        from './pages/basicData/BasicDataPage';
 import ScheduledNotifyPage  from './pages/scheduledNotify/ScheduledNotifyPage';
+import ErpItemSchedulePage from './pages/erpItemSchedule/ErpItemSchedulePage';   // ERP 品項排程（晶碩活動匯入，2026-11-30 從企劃部平台搬來）
 import PermissionsPage      from './pages/permissions/PermissionsPage';
 
 // 廠商後台
@@ -153,6 +154,7 @@ function AppRoutes() {
       <Route path="/cash-deposit"       element={<PrivateRoute><CashDepositReviewPage /></PrivateRoute>} />
       <Route path="/basic-data"         element={<PrivateRoute><BasicDataPage /></PrivateRoute>} />
       <Route path="/scheduled-notify"   element={<PrivateRoute><ScheduledNotifyPage /></PrivateRoute>} />
+      <Route path="/erp-item-schedule"  element={<PrivateRoute><ErpItemSchedulePage /></PrivateRoute>} />
       <Route path="/system/permissions" element={<PrivateRoute><PermissionsPage /></PrivateRoute>} />
 
       {/* 廠商後台（獨立 JWT，獨立 Layout） */}
