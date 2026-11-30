@@ -29,8 +29,11 @@ export default function SsoPage() {
         // 存 token 與用戶資訊
         localStorage.setItem('operation_token', res.token);
         localStorage.setItem('operation_user', JSON.stringify(res.user));
-        // 跳轉首頁
-        navigate('/dashboard', { replace: true });
+        // 跳轉：帶 next（只收本站路徑）就去那一頁，否則首頁
+        //   2026-11-30：App「樂活訊息」點「前往處理」會帶 /sso?app_number=…&next=/closing 之類，直接到要處理的頁面，不用再輸入編號
+        const next = searchParams.get('next') || '';
+        const safe = /^\/(?!\/)[^\\]*$/.test(next) && !next.startsWith('/sso') && !next.startsWith('/login');
+        navigate(safe ? next : '/dashboard', { replace: true });
       })
       .catch(err => {
         setError(err.message || '登入失敗，您可能沒有此系統的操作權限。');
