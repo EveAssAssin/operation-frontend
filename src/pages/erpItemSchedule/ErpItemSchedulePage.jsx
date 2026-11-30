@@ -1,4 +1,4 @@
-// pages/erpItemSchedule/ErpItemSchedulePage.jsx — ERP 品項排程（晶碩活動匯入）
+// pages/erpItemSchedule/ErpItemSchedulePage.jsx — 晶碩活動（選單名稱；原名 ERP 品項排程，2026-11-30 Louis 改名）
 // 2026-11-30 Louis：這個功能是營運部在用 → 從企劃部平台搬過來，功能不變。
 //   設定「幾號到幾號要有某個 ERP 品項、金額多少」：開始日系統自動到 ERP 新增、結束日隔天自動停用；
 //   同一個活動會寫一筆到活動月曆；晶碩活動表（Excel）可以丟給 AI 讀成草稿再帶進表單，存不存由人決定。
@@ -85,7 +85,7 @@ export default function ErpItemSchedulePage() {
 
   return (
     <div data-testid="erp-item-schedule" style={{ padding: 16, background: C.bg, minHeight: '100vh', color: C.t }}>
-      <h2 style={{ margin: '0 0 4px', color: C.p }}>🗓 ERP 品項排程</h2>
+      <h2 style={{ margin: '0 0 4px', color: C.p }}>🗓 晶碩活動</h2>
       <div style={{ fontSize: 13, color: C.m, marginBottom: 12, lineHeight: 1.7 }}>
         設定某段期間要有的 ERP 品項（例如晶碩活動的折抵品項）。<b>開始日當天系統自動到 ERP 新增，結束日的隔天自動停用</b>，成功或失敗都會推播通知；同一個活動會寫一筆到活動月曆（隱形眼鏡活動），市場部活動月曆也看得到。（這一頁原本在企劃部平台，2026-11-30 起搬到營運部系統，資料是同一份。）活動開始日、品項都建好之後，系統會把「門市建檔要加哪個折抵品項」貼到每家樂活門市的群組並推播門市人員（09:00～21:00 之間，可以取消勾選）。
         品項建在 ERP「其他物品 → 行銷活動 → 限時活動」。折抵品項金額請填負數（例如 -98）。

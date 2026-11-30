@@ -71,12 +71,13 @@ const NAV_ITEMS = [
       // 之後新增的應付帳款子項目（廠商請款 / 匯款批次 等）都加在這裡
     ],
   },
-  // 2026-11-29 Louis：「人力招募」先隱藏（頁面還在，網址 /recruitment 照樣能開）；人事工具＋出勤薪資收成一個「人資系統」下拉
+  // 2026-11-29 Louis：人事工具＋出勤薪資收成一個「人資系統」下拉；2026-11-30：「人力招募」顯示回來，也放進這一組
   {
     key:   'hr',
     label: '人資系統',
     icon:  '👔',
     children: [
+      { path: '/recruitment', label: '人力招募', icon: '🧑‍💼', minRole: 'operation_staff', moduleKey: 'recruitment' },
       { path: '/hr-tool', label: '人事工具', icon: '🧾', minRole: 'operation_staff', moduleKey: 'hr_tool' },
       { path: '/payroll', label: '出勤薪資', icon: '📅', minRole: 'operation_staff', moduleKey: 'payroll' },
     ],
@@ -98,8 +99,8 @@ const NAV_ITEMS = [
   { path:  '/appointed-units',    label: '特約廠商', icon:  '🤝', minRole: 'operation_staff', moduleKey: 'appointed_units' },
   { path:  '/point-redemption',   label: '分數兌換', icon:  '🪙', minRole: 'operation_staff', moduleKey: 'point_redemption' },
   { path:  '/scheduled-notify',   label: '排程推播', icon:  '⏰', minRole: 'operation_staff', moduleKey: 'scheduled_notify' },
-  // ERP 品項排程（晶碩活動匯入）：營運部所有人都能用（Louis 2026-11-30）→ 不設 moduleKey，只看角色
-  { path:  '/erp-item-schedule',  label: 'ERP 品項排程', icon:  '🗓', minRole: 'operation_staff' },
+  // 晶碩活動（原名 ERP 品項排程，2026-11-30 Louis 改名）：營運部所有人都能用（Louis 2026-11-30）→ 不設 moduleKey，只看角色
+  { path:  '/erp-item-schedule',  label: '晶碩活動', icon:  '🗓', minRole: 'operation_staff' },
   { path:  '/system-updates',     label: '系統更新', icon:  '🚀', minRole: 'operation_staff', moduleKey: 'system_updates' },
   // 系統設定 — 僅 admin 角色（is_admin=true）能看
   { path:  '/system/permissions', label: '權限管理', icon:  '⚙', adminOnly: true, moduleKey: 'system_settings' },
