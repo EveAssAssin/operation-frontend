@@ -116,7 +116,7 @@ export default function BankOverview({ accounts, reload, onOpen }) {
                 <tr key={a.id} style={{ opacity: a.is_active === false ? 0.5 : 1 }}>
                   <td style={td}><a style={{ color: '#2b6cb0', cursor: 'pointer', fontWeight: 600 }} onClick={() => onOpen(a)}>{a.alias}</a><div style={{ fontSize: 11, color: C.muted }}>{a.bank_name}{a.holder ? `｜${a.holder}` : ''}</div>{a.note && <div style={{ fontSize: 11, color: C.muted }}>{a.note}</div>}</td>
                   <td style={td}>{a.account_no || <span style={{ color: C.muted }}>—</span>}</td>
-                  <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmt(a.balance)}{a.computed_balance != null && Math.abs(a.computed_balance - (a.balance || 0)) > 0.5 && <div style={{ fontSize: 11, color: C.danger }}>系統算 {fmt(a.computed_balance)}</div>}</td>
+                  <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{fmt(a.balance)}{a.balance_estimated && <div style={{ fontSize: 11, color: C.muted }}>系統推算（含手動）</div>}{!a.balance_estimated && a.computed_balance != null && Math.abs(a.computed_balance - (a.balance || 0)) > 0.5 && <div style={{ fontSize: 11, color: C.danger }}>系統算 {fmt(a.computed_balance)}</div>}</td>
                   <td style={td}>{a.last_date || '—'}<div style={{ fontSize: 11, color: C.muted }}>{a.last_import_at ? `匯入 ${dt(a.last_import_at)}` : '還沒匯入'}</div></td>
                   <td style={td}>
                     {v.status === 'ok' && <span style={{ color: C.ok }}>✓ 對得上</span>}

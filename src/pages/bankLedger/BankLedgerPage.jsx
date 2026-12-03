@@ -49,7 +49,7 @@ export default function BankLedgerPage() {
       </div>
       <div style={{ display: 'flex', gap: 4, borderBottom: `2px solid ${C.border}`, marginBottom: 14, flexWrap: 'wrap' }}>
         {tabs.map(([k, l]) => (
-          <button key={k} onClick={() => { setTab(k); if (k !== 'txns') setTxFilter(null); }} style={{ padding: '8px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14,
+          <button key={k} onClick={() => { setTab(k); if (k !== 'txns') setTxFilter(null); if (k === 'accounts') loadAccounts(); }} style={{ padding: '8px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14,
             fontWeight: tab === k ? 700 : 500, color: tab === k ? C.primary : C.muted, borderBottom: tab === k ? `3px solid ${C.primary}` : '3px solid transparent', marginBottom: -2 }}>{l}</button>
         ))}
       </div>
