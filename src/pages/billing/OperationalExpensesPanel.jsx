@@ -306,6 +306,35 @@ function ExpenseModal({ expense, categories, storeMap, onClose, onSaved }) {
   // 此 fact 已分帳月份查詢結果
   const [allocInfo, setAllocInfo] = useState({ allocated: [], last: null, next_suggested: null });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  // 快速找（2026-12-11）：輸入電號／水號／用戶號／手機末碼 → 直接帶分類、電號、門市、月份
+  const [lk, setLk] = useState({ q: '', items: null, total: 0, busy: false, err: '' });
+  const [quick, setQuick] = useState(false);   // 由快速找帶入：單一分帳列金額跟著總金額
+  async function runLookup() {
+    const q = lk.q.replace(/\D/g, '');
+    if (q.length < 3) { setLk(x => ({ ...x, err: '請至少輸入 3 碼數字', items: null })); return; }
+    setLk(x => ({ ...x, busy: true, err: '' }));
+    try {
+      const r = await operationalExpensesApi.lookupFact(q);
+      if (!r.success) throw new Error(r.message);
+      setLk(x => ({ ...x, busy: false, items: r.data.items, total: r.data.total }));
+      if (r.data.items.length === 1) pickLookup(r.data.items[0]);
+    } catch (e) { setLk(x => ({ ...x, busy: false, err: e?.message || String(e) })); }
+  }
+  function pickLookup(it) {
+    const ym = it.next_suggested || ymOf(today());
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    setForm(f => ({ ...f, category_id: String(it.category_id), fact_id: String(it.id), store_erpid: it.store_erpid || '',
+      period_from: `${ym}-01`, period_to: `${ym}-${String(last).padStart(2, '0')}` }));
+    setAllocations([{ store_erpid: it.store_erpid || '', year_month: ym, amount: form.total_amount || '' }]);
+    setQuick(true);
+    setLk(x => ({ ...x, items: null, picked: it }));
+    setTimeout(() => { const el = document.getElementById('opx-total'); if (el) el.focus(); }, 50);
+  }
+  function setTotal(v) {
+    set('total_amount', v);
+    if (quick) setAllocations(a => (a.length === 1 ? [{ ...a[0], amount: v }] : a));
+  }
 
   // 選了分類 → 撈該分類底下 facts + 該分類的欄位定義
   useEffect(() => {
@@ -343,6 +372,7 @@ function ExpenseModal({ expense, categories, storeMap, onClose, onSaved }) {
     setAllocations(a => [...a, { store_erpid: form.store_erpid || '', year_month: defaultYm, amount: '' }]);
   }
   function updAlloc(i, k, v) {
+    if (k === 'amount') setQuick(false);
     setAllocations(a => a.map((row, idx) => idx === i ? { ...row, [k]: v } : row));
   }
   function delAlloc(i) {
@@ -403,6 +433,35 @@ function ExpenseModal({ expense, categories, storeMap, onClose, onSaved }) {
           <button onClick={onClose} style={S.close}>✕</button>
         </div>
         <div style={S.modalBody}>
+          {isNew && (
+            <div style={{ background: '#f0f7ff', border: '1px solid #bee3f8', borderRadius: 8, padding: 12, marginBottom: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>🔎 快速找：輸入電號／水號／中華電信用戶號／手機號末碼</div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input autoFocus inputMode="numeric" style={{ ...S.input, flex: 1 }} placeholder="例：末 4 碼 2510（至少 3 碼）" value={lk.q}
+                  onChange={e => setLk(x => ({ ...x, q: e.target.value, err: '' }))}
+                  onKeyDown={e => { if (e.key === 'Enter') runLookup(); }} />
+                <button style={S.btnPrimary} onClick={runLookup} disabled={lk.busy}>{lk.busy ? '找…' : '找'}</button>
+              </div>
+              {lk.err && <div style={{ color: '#c53030', fontSize: 12, marginTop: 6 }}>{lk.err}</div>}
+              {lk.items && lk.items.length === 0 && <div style={{ color: '#718096', fontSize: 12, marginTop: 6 }}>找不到，請改用下面的分類／電號手動選，或到「基本資料」新增這個號碼</div>}
+              {lk.items && lk.items.length > 0 && (
+                <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+                  {lk.total > lk.items.length && <div style={{ fontSize: 12, color: '#718096' }}>共 {lk.total} 筆，只列前 {lk.items.length} 筆，請多打幾碼</div>}
+                  {lk.items.map(it => (
+                    <button key={it.id} onClick={() => pickLookup(it)} style={{ textAlign: 'left', background: '#fff', border: '1px solid #cbd5e0', borderRadius: 6, padding: '8px 10px', cursor: 'pointer' }}>
+                      <b>{it.store_name || '（沒有門市）'}</b>　{it.category_icon || ''} {it.category_name}　<span style={{ color: '#4a5568' }}>{it.matched.value}</span>
+                      <div style={{ fontSize: 12, color: '#718096' }}>
+                        {it.last_ym ? `最後入帳 ${it.last_ym}，這次建議 ${it.next_suggested}` : '還沒入帳過'}{it.last_amount != null ? `｜上次 $${fmt(it.last_amount)}` : ''}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {lk.picked && !lk.items && (
+                <div style={{ fontSize: 12, color: '#2f855a', marginTop: 6 }}>✅ 已帶入 {lk.picked.store_name}・{lk.picked.category_name}・{lk.picked.matched.value}，分帳月份 {lk.picked.next_suggested || ymOf(today())}{lk.picked.last_amount != null ? `（上次 $${fmt(lk.picked.last_amount)}）` : ''}；填總金額就可以存</div>
+              )}
+            </div>
+          )}
           <div style={S.formRow}>
             <div style={S.field}>
               <label style={S.fieldLabel}>建檔日 *</label>
@@ -449,7 +508,7 @@ function ExpenseModal({ expense, categories, storeMap, onClose, onSaved }) {
           <div style={S.formRow}>
             <div style={S.field}>
               <label style={S.fieldLabel}>總金額 *</label>
-              <input type="number" style={S.input} value={form.total_amount} onChange={e => set('total_amount', e.target.value)} />
+              <input id="opx-total" type="number" style={S.input} value={form.total_amount} onChange={e => setTotal(e.target.value)} />
             </div>
             <div style={{ ...S.field, flex: 3 }}>
               <label style={S.fieldLabel}>備註</label>
