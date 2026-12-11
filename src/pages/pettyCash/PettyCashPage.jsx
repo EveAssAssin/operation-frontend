@@ -56,7 +56,8 @@ export default function PettyCashPage() {
           <div key={f.id} onClick={() => setFundId(f.id)} style={{ ...card, marginBottom: 0, cursor: 'pointer', minWidth: 200,
             borderColor: f.id === fundId ? C.primary : C.border, boxShadow: f.id === fundId ? '0 0 0 2px #50422d33' : 'none', opacity: f.is_active ? 1 : 0.5 }}>
             <div style={{ fontWeight: 700 }}>{f.name}{!f.is_active && <span style={{ fontSize: 11, marginLeft: 6 }}>停用</span>}</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: f.balance < 0 ? C.danger : C.primary, margin: '4px 0' }}>${fmt(f.balance)}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: f.balance < 0 ? C.danger : C.primary, margin: '4px 0' }} title="現場零用金＝收入－支出">${fmt(f.balance)}</div>
+            {f.account_balance != null && <div style={{ fontSize: 12, color: C.muted }}>帳戶餘額 ${fmt(f.account_balance)}</div>}
             <div style={{ fontSize: 12, color: C.muted }}>{f.keeper_name ? `保管 ${f.keeper_name}・` : ''}{f.last_date ? `最後 ${f.last_date}` : '還沒有紀錄'}</div>
           </div>
         ))}
@@ -75,7 +76,6 @@ function FundForm({ f, stores, onClose, onSaved }) {
   const save = async () => {
     try {
       if (f.id) { const { opening_balance, opening_reason, ...rest } = v; const r = await pettyCashApi.updateFund(f.id, rest); return onSaved(r.data); }
-      if (v.opening_balance !== '' && Number(v.opening_balance) > 0 && !v.opening_reason.trim()) return setMsg('有輸入帳戶餘額，請填原因（例：接手時點算現金）');
       const r = await pettyCashApi.createFund(v); onSaved(r.data);
     } catch (e) { setMsg(errMsg(e)); }
   };
@@ -91,8 +91,8 @@ function FundForm({ f, stores, onClose, onSaved }) {
         </select>
         <input style={{ ...input, minWidth: 160 }} placeholder="備註" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
         {!f.id && <>
-          <input style={{ ...input, width: 130 }} inputMode="decimal" placeholder="目前帳戶餘額" value={v.opening_balance} onChange={(e) => setV({ ...v, opening_balance: e.target.value.replace(/[^\d.]/g, '') })} title="有輸入會記一筆「餘額調整」流水" />
-          {v.opening_balance !== '' && <input style={{ ...input, minWidth: 180 }} placeholder="原因（必填，例：接手時點算現金）" value={v.opening_reason} onChange={(e) => setV({ ...v, opening_reason: e.target.value })} />}
+          <input style={{ ...input, width: 150 }} inputMode="decimal" placeholder="零用金帳戶餘額（選填）" value={v.opening_balance} onChange={(e) => setV({ ...v, opening_balance: e.target.value.replace(/[^\d.]/g, '') })} title="只是記錄零用金本子目前有多少錢，不算收支" />
+          {v.opening_balance !== '' && <input style={{ ...input, minWidth: 180 }} placeholder="備註（選填）" value={v.opening_reason} onChange={(e) => setV({ ...v, opening_reason: e.target.value })} />}
         </>}
         {f.id && <label style={{ fontSize: 13 }}><input type="checkbox" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} /> 使用中</label>}
         <button style={btn(C.primary)} onClick={save}>儲存</button>
@@ -103,33 +103,36 @@ function FundForm({ f, stores, onClose, onSaved }) {
   );
 }
 
-// 手動輸入帳戶餘額（2026-12-11 Louis）：輸入實際餘額＋原因 → 差額記一筆「餘額調整」流水（多了記收入、少了記支出），不開帳
+// 零用金帳戶餘額（2026-12-11 Louis／營運部）：營運部會一直補零用金，這裡只是記下「零用金本子目前有多少錢」。
+//   不記流水、不影響上面卡片的金額（卡片＝收入－支出）。每次更新都留紀錄。
 function BalanceForm({ fund, onClose, onSaved }) {
-  const [v, setV] = useState({ balance: '', reason: '', date: today() });
+  const [v, setV] = useState({ balance: '', note: '', date: today() });
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const diff = v.balance === '' ? null : Math.round((Number(v.balance) - Number(fund.balance)) * 100) / 100;
+  const [hist, setHist] = useState(null);
+  useEffect(() => { pettyCashApi.balanceHistory(fund.id).then((r) => setHist(r.data || [])).catch(() => setHist([])); }, [fund.id]);
   const save = async () => {
     if (v.balance === '') return setMsg('請輸入帳戶餘額');
-    if (!v.reason.trim()) return setMsg('請填寫更新餘額的原因');
-    if (!diff) return setMsg('餘額沒有變');
     setBusy(true);
-    try { const r = await pettyCashApi.setBalance(fund.id, v); onSaved(`✅ 已更新餘額 $${fmt(r.data.before)} → $${fmt(r.data.after)}（記一筆${r.data.direction === 'in' ? '收入' : '支出'} $${fmt(r.data.amount)}「餘額調整」）`); }
+    try { const r = await pettyCashApi.setBalance(fund.id, v); onSaved(`✅ ${fund.name}零用金帳戶餘額：$${fmt(r.data.after)} 元${r.data.before != null ? `（原本 $${fmt(r.data.before)}）` : ''}`); }
     catch (e) { setMsg(errMsg(e)); }
     setBusy(false);
   };
   return (
     <div style={card}>
-      <b>更新帳戶餘額</b><span style={{ fontSize: 12, color: C.muted, marginLeft: 8 }}>系統餘額 ${fmt(fund.balance)}；輸入實際點算的餘額，差額會記一筆「餘額調整」流水</span>
+      <b>更新零用金帳戶餘額</b><span style={{ fontSize: 12, color: C.muted, marginLeft: 8 }}>只記錄零用金本子目前有多少錢，不算收入支出、不影響上面的金額</span>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
         <input type="date" style={input} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
-        <input style={{ ...input, width: 140 }} inputMode="decimal" placeholder="實際帳戶餘額" value={v.balance} onChange={(e) => setV({ ...v, balance: e.target.value.replace(/[^\d.]/g, '') })} />
-        <input style={{ ...input, minWidth: 240, flex: 1 }} placeholder="原因（必填，例：月底點算現金差額）" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+        <input style={{ ...input, width: 160 }} inputMode="decimal" placeholder="帳戶餘額（元）" value={v.balance} onChange={(e) => setV({ ...v, balance: e.target.value.replace(/[^\d.]/g, '') })} />
+        <input style={{ ...input, minWidth: 220, flex: 1 }} placeholder="備註（選填，例：12/11 補零用金後）" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
         <button style={btn(C.primary)} disabled={busy} onClick={save}>{busy ? '…' : '更新'}</button>
         <button style={ghost} onClick={onClose}>取消</button>
       </div>
-      {diff != null && diff !== 0 && <div style={{ fontSize: 13, marginTop: 6, color: diff > 0 ? C.in : C.out }}>差額 {diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}（記一筆{diff > 0 ? '收入' : '支出'}）</div>}
       {msg && <div style={{ color: C.danger, fontSize: 13, marginTop: 6 }}>{msg}</div>}
+      {hist && hist.length > 0 && <div style={{ marginTop: 10, fontSize: 12 }}>
+        <div style={{ color: C.muted, marginBottom: 2 }}>更新紀錄</div>
+        {hist.map((h) => <div key={h.id}>{h.balance_date}　<b>${fmt(h.balance)}</b>　{h.note || ''}<span style={{ color: C.muted }}>　{h.created_by || ''}</span></div>)}
+      </div>}
     </div>
   );
 }
@@ -173,7 +176,8 @@ function FundBook({ fund, stores, subjects, storeName, onChanged, onEditFund }) 
     <div>
       <div style={{ ...card, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <b style={{ fontSize: 16 }}>{fund.name}</b>
-        <span style={{ fontSize: 13, color: C.muted }}>餘額 <b style={{ color: fund.balance < 0 ? C.danger : C.primary }}>${fmt(fund.balance)}</b></span>
+        <span style={{ fontSize: 13, color: C.muted }}>收入－支出 <b style={{ color: fund.balance < 0 ? C.danger : C.primary }}>${fmt(fund.balance)}</b></span>
+        <span style={{ fontSize: 13, color: C.muted }}>｜{fund.name}零用金帳戶餘額：<b style={{ color: C.primary }}>{fund.account_balance != null ? `${fmt(fund.account_balance)} 元` : '還沒填'}</b>{fund.account_balance_date ? `（${fund.account_balance_date}）` : ''}</span>
         <button style={{ ...ghost, padding: '4px 10px' }} onClick={onEditFund}>修改金庫</button>
         <button style={{ ...ghost, padding: '4px 10px' }} onClick={() => setAdjusting(true)}>✏️ 更新帳戶餘額</button>
         <div style={{ flex: 1 }} />
