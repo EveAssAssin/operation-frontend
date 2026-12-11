@@ -320,7 +320,7 @@ function DetailModal({ requestId, onClose }) {
               ].map(opt => (
                 <label key={opt.t} style={{ ...btn.small, cursor: 'pointer', display: 'inline-block' }}>
                   {opt.l}
-                  <input type="file" accept="image/*,.pdf,.xls,.xlsx,.csv" style={{ display: 'none' }} onChange={e => handleFileUpload(opt.t, e)} />
+                  <input type="file" accept="image/*,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.odt,.ods,.odp,.csv,.txt,.rtf,.pages,.numbers,.key,.zip,.rar,.7z,.eml,.msg" style={{ display: 'none' }} onChange={e => handleFileUpload(opt.t, e)} />
                 </label>
               ))}
             </div>
