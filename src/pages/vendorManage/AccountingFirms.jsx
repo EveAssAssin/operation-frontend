@@ -12,7 +12,7 @@ const input = { border: '1px solid #e2e8f0', borderRadius: 6, padding: '7px 9px'
 export const ACCOUNTANT_LOGIN = 'https://operation-frontend.onrender.com/accountant/login';
 const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const dt = (s) => (s ? new Date(s).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }).slice(0, 16) : '');
-const ACT = { login: '登入', view: '查看清冊', print: '列印清冊', download_file: '下載檔案' };
+const ACT = { login: '登入', view: '查看清冊', print: '列印清冊', download_file: '下載檔案', upload_withholding: '上傳扣繳憑單', download_withholding: '下載扣繳憑單' };
 
 function printCredentials({ name, username, password, units }) {
   const w = window.open('', '_blank', 'width=720,height=900');
@@ -25,7 +25,7 @@ function printCredentials({ name, username, password, units }) {
 <div class="box"><div class="row"><span class="k">登入網址</span><span class="url">${ACCOUNTANT_LOGIN}</span></div>
 <div class="row"><span class="k">帳號</span><span class="v">${esc(username)}</span></div><div class="row"><span class="k">密碼</span><span class="v">${esc(password)}</span></div></div>
 <div class="box"><b>負責的投保單位</b><div style="font-size:14px;margin-top:6px">${(units || []).map(esc).join('、') || '（尚未指定）'}</div></div>
-<div class="box"><b>使用方式</b><ol><li>在瀏覽器輸入上方網址，用帳號密碼登入。</li><li>選年度，勾選要的投保單位／月份，可列印（存 PDF）或下載 CSV。</li><li>「勞保 e化網檔案」可下載我們上傳的原始檔。</li><li>只會出現營運部主管已確認鎖定的月份。</li></ol></div>
+<div class="box"><b>使用方式</b><ol><li>在瀏覽器輸入上方網址，用帳號密碼登入。</li><li>選年度，勾選要的投保單位／月份，可列印（存 PDF）或下載 CSV。</li><li>「勞保 e化網檔案」可下載我們上傳的原始檔。</li><li>只會出現營運部主管已確認鎖定的月份。</li><li>「扣繳憑單」區可依投保單位上傳每年度的扣繳憑單。</li></ol></div>
 <div class="note">此文件含登入密碼，請妥善保管，勿轉傳。有問題請聯絡樂活眼鏡營運部。</div>
 <script>setTimeout(function(){window.print()},400)</script></body></html>`);
   w.document.close();

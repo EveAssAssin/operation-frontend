@@ -867,6 +867,9 @@ export const accountantApi = {
   locked:  (year)               => accountantBase.get('/locked', { params: { year } }),
   roster:  (keys, purpose)      => accountantBase.get('/roster', { params: { keys: keys.join(','), purpose } }),
   fileUrl: (id)                 => accountantBase.get(`/files/${id}/url`),
+  whList:   (year)               => accountantBase.get('/withholding', { params: { year } }),
+  whUrl:    (id)                 => accountantBase.get(`/withholding/${id}/url`),
+  whUpload: (body)               => accountantBase.post('/withholding', body, { timeout: 120000 }),
 };
 
 // 人事工具：離職後續（2026-10-20；資料在市場部）

@@ -71,6 +71,42 @@ export function AccountantLogin() {
   </div>;
 }
 
+const readFile = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('讀檔失敗')); r.readAsDataURL(f); });
+
+// 扣繳憑單：每個投保單位每年一份，重新上傳＝取代舊的（2026-12-11 Louis）
+function Withholding({ units, year }) {
+  const [rows, setRows] = useState(null); const [busy, setBusy] = useState('');
+  const thisYear = new Date().getFullYear();
+  const load = () => accountantApi.whList(year).then((r) => setRows(r.data || [])).catch(() => setRows([]));
+  useEffect(() => { setRows(null); load(); }, [year]);
+  const up = (unit) => {
+    const el = document.createElement('input'); el.type = 'file'; el.accept = '.pdf,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.zip';
+    el.onchange = async () => {
+      const f = el.files && el.files[0]; if (!f) return;
+      if (f.size > 10 * 1024 * 1024) return alert('檔案太大（10MB 以內；多個檔可以壓成 ZIP）');
+      const cur = (rows || []).find((w) => w.unit === unit);
+      if (cur && !window.confirm(`「${unit}」${year - 1911} 年度已經有一份（${cur.file_name}），要用新檔取代嗎？`)) return;
+      setBusy(unit);
+      try { await accountantApi.whUpload({ unit, year, file: { name: f.name, data: await readFile(f) } }); await load(); alert('已上傳'); }
+      catch (e) { alert(e.message || '上傳失敗'); } finally { setBusy(''); }
+    };
+    el.click();
+  };
+  return <div style={card}>
+    <b>扣繳憑單上傳</b><span style={{ fontSize: 12, color: C.muted, marginLeft: 8 }}>{year - 1911} 年度・每個投保單位一份（PDF／Excel／圖片／ZIP，10MB 以內），重新上傳會取代舊的</span>
+    {year > thisYear ? null : !units.length ? <div style={{ color: C.muted, fontSize: 13, marginTop: 6 }}>還沒有指定負責的投保單位</div> :
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, marginTop: 8 }}><tbody>
+        {units.map((u) => { const w = (rows || []).find((x) => x.unit === u); return <tr key={u} style={{ borderTop: `1px solid ${C.border}` }}>
+          <td style={{ padding: 6, whiteSpace: 'nowrap' }}>{u}</td>
+          <td style={{ padding: 6 }}>{rows == null ? '…' : w ? <span>✅ {w.file_name} <span style={{ color: C.muted }}>（{dt(w.created_at)}{w.uploaded_by ? `・${w.uploaded_by}` : ''}）</span></span> : <span style={{ color: C.muted }}>還沒上傳</span>}</td>
+          <td style={{ padding: 6, textAlign: 'right', whiteSpace: 'nowrap' }}>
+            {w && <button style={{ ...ghost, marginRight: 6 }} onClick={async () => { try { const r = await accountantApi.whUrl(w.id); window.open(r.data.url, '_blank'); } catch (e) { alert(e.message || '下載失敗'); } }}>下載</button>}
+            <button style={btn(C.primary)} disabled={!!busy} onClick={() => up(u)}>{busy === u ? '上傳中…' : w ? '重新上傳' : '⬆ 上傳'}</button>
+          </td></tr>; })}
+      </tbody></table>}
+  </div>;
+}
+
 export default function AccountantPortal() {
   const nav = useNavigate();
   const [me, setMe] = useState(null); const [year, setYear] = useState(new Date().getFullYear());
@@ -115,6 +151,7 @@ export default function AccountantPortal() {
               </td>; })}</tr>)}
           </tbody></table></div>}
       </div>
+      {me && <Withholding units={units} year={year} />}
       <div style={card}>
         <b>勞保 e化網檔案</b><span style={{ fontSize: 12, color: C.muted, marginLeft: 8 }}>人資上傳的原始檔（{year - 1911} 年）</span>
         {!d ? null : !(d.files || []).length ? <div style={{ color: C.muted, fontSize: 13, marginTop: 6 }}>這個年度還沒有檔案</div>
