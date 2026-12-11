@@ -6,6 +6,7 @@ import { vendorManageApi } from '../../services/api';
 import HelpTip from '../../components/help/HelpTip';
 import SubjectSelect, { loadSubjects } from '../../components/ledger/SubjectSelect';
 import { useCoachMarks } from '../../components/help/CoachMarks';
+import AccountingFirms from './AccountingFirms';
 
 const C = { primary: '#50422d', bg: '#faf8f5', border: '#e0d5c8', muted: '#8a7a66', ok: '#2d6a4f', danger: '#c53030' };
 const card = { background: '#fff', border: `1px solid ${C.border}`, borderRadius: 10, padding: 14, marginBottom: 12 };
@@ -52,6 +53,7 @@ export default function VendorManagePage() {
   const [sel, setSel] = useState(null);
   const [creating, setCreating] = useState(false);
   const [err, setErr] = useState('');
+  const [mode, setMode] = useState('vendor'); const [firmNew, setFirmNew] = useState(0);   // vendor＝廠商；firm＝會計事務所（2026-12-11）
   const [sorting, setSorting] = useState(null);   // null＝一般模式；陣列＝排序中的廠商 id 順序
   const [dragId, setDragId] = useState(null);
   const [savingOrder, setSavingOrder] = useState(false);
@@ -73,6 +75,11 @@ export default function VendorManagePage() {
       {overlay}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <h2 style={{ margin: 0, color: C.primary }}>🏭 廠商管理<HelpTip title="廠商管理" body={HELP.page} /></h2>
+        <button style={mode === 'vendor' ? btn(C.primary) : ghost} onClick={() => setMode('vendor')}>🏭 廠商</button>
+        <button style={mode === 'firm' ? btn(C.primary) : ghost} onClick={() => { setFirmNew(0); setMode('firm'); }}>🧾 會計事務所</button>
+      </div>
+      {mode === 'firm' ? <AccountingFirms key={firmNew} autoCreate={firmNew > 0} /> : <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <input placeholder="搜尋名稱／統編" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...input, width: 200 }} />
         <div style={{ flex: 1 }} />
         {sorting ? (
@@ -86,6 +93,7 @@ export default function VendorManagePage() {
         )}
         <button style={ghost} onClick={start}>📖 使用說明</button>
         <button data-tour="vm-new" style={btn(C.primary)} onClick={() => { setCreating(true); setSel(null); }}>＋ 新建廠商</button>
+        <button style={ghost} onClick={() => { setFirmNew(Date.now()); setMode('firm'); }}>＋ 新增會計事務所</button>
       </div>
       {err && <div style={{ ...card, color: C.danger }}>⚠ {err}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 360px) 1fr', gap: 14, alignItems: 'start' }}>
@@ -132,6 +140,7 @@ export default function VendorManagePage() {
             : current ? <Edit v={current} reload={load} /> : <div style={{ ...card, color: C.muted }}>點左邊一家廠商修改，或按「＋ 新建廠商」</div>}
         </div>
       </div>
+      </>}
     </div>
   );
 }

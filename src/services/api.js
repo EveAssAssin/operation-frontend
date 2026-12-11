@@ -837,6 +837,38 @@ export const vendorManageApi = {
   order:      (ids)              => api.put('/vendor-manage/order', { ids }),
 };
 
+// 廠商管理 → 會計事務所（2026-12-11）
+export const accountingFirmsApi = {
+  list:        ()          => api.get('/accounting-firms'),
+  units:       ()          => api.get('/accounting-firms/insure-units'),
+  logs:        (id)        => api.get(`/accounting-firms/${id}/logs`),
+  create:      (body)      => api.post('/accounting-firms', body),
+  update:      (id, body)  => api.patch(`/accounting-firms/${id}`, body),
+  account:     (id, body)  => api.put(`/accounting-firms/${id}/account`, body),
+};
+
+// 會計師入口（獨立 JWT，2026-12-11）
+const accountantBase = axios.create({
+  baseURL: (() => {
+    const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    return isLocalhost ? '/api/accountant' : (import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace('/api', '/api/accountant') : 'https://operation-backend.onrender.com/api/accountant');
+  })(),
+  timeout: 40000,
+  headers: { 'Content-Type': 'application/json' },
+});
+accountantBase.interceptors.request.use((config) => { const t = localStorage.getItem('accountant_token'); if (t) config.headers.Authorization = `Bearer ${t}`; return config; });
+accountantBase.interceptors.response.use((r) => r.data, (error) => {
+  if (error.response?.status === 401 && !String(error.config?.url || '').includes('/login')) { localStorage.removeItem('accountant_token'); window.location.href = '/accountant/login'; }
+  return Promise.reject(error.response?.data || { message: '網路連線異常' });
+});
+export const accountantApi = {
+  login:   (username, password) => accountantBase.post('/login', { username, password }),
+  me:      ()                   => accountantBase.get('/me'),
+  locked:  (year)               => accountantBase.get('/locked', { params: { year } }),
+  roster:  (keys, purpose)      => accountantBase.get('/roster', { params: { keys: keys.join(','), purpose } }),
+  fileUrl: (id)                 => accountantBase.get(`/files/${id}/url`),
+};
+
 // 人事工具：離職後續（2026-10-20；資料在市場部）
 export const hrToolApi = {
   list:        (status = 'open') => api.get('/hr-tool/list', { params: { status } }),

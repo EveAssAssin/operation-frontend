@@ -50,6 +50,7 @@ import PermissionsPage      from './pages/permissions/PermissionsPage';
 
 // 廠商後台
 import VendorLoginPage    from './pages/vendor/VendorLoginPage';
+import AccountantPortal, { AccountantLogin } from './pages/accountant/AccountantPortal';
 import VendorBillsPage    from './pages/vendor/VendorBillsPage';
 import VendorRequestsPage from './pages/vendor/VendorRequestsPage';
 import VendorProfilePage  from './pages/vendor/VendorProfilePage';
@@ -167,6 +168,9 @@ function AppRoutes() {
       <Route path="/vendor/profile"  element={<VendorPrivateRoute><VendorProfilePage /></VendorPrivateRoute>} />
       <Route path="/vendor/contracts" element={<VendorPrivateRoute><VendorContractsPage /></VendorPrivateRoute>} />
       <Route path="/vendor"          element={<Navigate to="/vendor/login" replace />} />
+      {/* 會計師入口（獨立 JWT；鎖定的工資清冊＋勞保 e化網檔，2026-12-11） */}
+      <Route path="/accountant/login" element={<AccountantLogin />} />
+      <Route path="/accountant" element={<AccountantPortal />} />
 
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
