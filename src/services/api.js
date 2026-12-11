@@ -817,6 +817,7 @@ export const pettyCashApi = {
   subjects:    ()           => api.get('/petty-cash/subjects'),
   createFund:  (body)       => api.post('/petty-cash/funds', body),
   updateFund:  (id, body)   => api.patch(`/petty-cash/funds/${id}`, body),
+  setBalance:  (id, body)   => api.post(`/petty-cash/funds/${id}/balance`, body),   // 手動輸入帳戶餘額（2026-12-11）
   txns:        (params)     => api.get('/petty-cash/txns', { params }),
   createTxn:   (body)       => api.post('/petty-cash/txns', body),
   updateTxn:   (id, body)   => api.patch(`/petty-cash/txns/${id}`, body),

@@ -70,10 +70,14 @@ export default function PettyCashPage() {
 }
 
 function FundForm({ f, stores, onClose, onSaved }) {
-  const [v, setV] = useState({ name: f.name || '', keeper_name: f.keeper_name || '', store_erpid: f.store_erpid || '', note: f.note || '', is_active: f.is_active !== false });
+  const [v, setV] = useState({ name: f.name || '', keeper_name: f.keeper_name || '', store_erpid: f.store_erpid || '', note: f.note || '', is_active: f.is_active !== false, opening_balance: '', opening_reason: '' });
   const [msg, setMsg] = useState('');
   const save = async () => {
-    try { const r = f.id ? await pettyCashApi.updateFund(f.id, v) : await pettyCashApi.createFund(v); onSaved(r.data); } catch (e) { setMsg(errMsg(e)); }
+    try {
+      if (f.id) { const { opening_balance, opening_reason, ...rest } = v; const r = await pettyCashApi.updateFund(f.id, rest); return onSaved(r.data); }
+      if (v.opening_balance !== '' && Number(v.opening_balance) > 0 && !v.opening_reason.trim()) return setMsg('有輸入帳戶餘額，請填原因（例：接手時點算現金）');
+      const r = await pettyCashApi.createFund(v); onSaved(r.data);
+    } catch (e) { setMsg(errMsg(e)); }
   };
   return (
     <div style={card}>
@@ -86,6 +90,10 @@ function FundForm({ f, stores, onClose, onSaved }) {
           {stores.map((s) => <option key={s.store_erpid} value={s.store_erpid}>{s.store_name}</option>)}
         </select>
         <input style={{ ...input, minWidth: 160 }} placeholder="備註" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
+        {!f.id && <>
+          <input style={{ ...input, width: 130 }} inputMode="decimal" placeholder="目前帳戶餘額" value={v.opening_balance} onChange={(e) => setV({ ...v, opening_balance: e.target.value.replace(/[^\d.]/g, '') })} title="有輸入會記一筆「餘額調整」流水" />
+          {v.opening_balance !== '' && <input style={{ ...input, minWidth: 180 }} placeholder="原因（必填，例：接手時點算現金）" value={v.opening_reason} onChange={(e) => setV({ ...v, opening_reason: e.target.value })} />}
+        </>}
         {f.id && <label style={{ fontSize: 13 }}><input type="checkbox" checked={v.is_active} onChange={(e) => setV({ ...v, is_active: e.target.checked })} /> 使用中</label>}
         <button style={btn(C.primary)} onClick={save}>儲存</button>
         <button style={ghost} onClick={onClose}>取消</button>
@@ -95,10 +103,42 @@ function FundForm({ f, stores, onClose, onSaved }) {
   );
 }
 
+// 手動輸入帳戶餘額（2026-12-11 Louis）：輸入實際餘額＋原因 → 差額記一筆「餘額調整」流水（多了記收入、少了記支出），不開帳
+function BalanceForm({ fund, onClose, onSaved }) {
+  const [v, setV] = useState({ balance: '', reason: '', date: today() });
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const diff = v.balance === '' ? null : Math.round((Number(v.balance) - Number(fund.balance)) * 100) / 100;
+  const save = async () => {
+    if (v.balance === '') return setMsg('請輸入帳戶餘額');
+    if (!v.reason.trim()) return setMsg('請填寫更新餘額的原因');
+    if (!diff) return setMsg('餘額沒有變');
+    setBusy(true);
+    try { const r = await pettyCashApi.setBalance(fund.id, v); onSaved(`✅ 已更新餘額 $${fmt(r.data.before)} → $${fmt(r.data.after)}（記一筆${r.data.direction === 'in' ? '收入' : '支出'} $${fmt(r.data.amount)}「餘額調整」）`); }
+    catch (e) { setMsg(errMsg(e)); }
+    setBusy(false);
+  };
+  return (
+    <div style={card}>
+      <b>更新帳戶餘額</b><span style={{ fontSize: 12, color: C.muted, marginLeft: 8 }}>系統餘額 ${fmt(fund.balance)}；輸入實際點算的餘額，差額會記一筆「餘額調整」流水</span>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8, alignItems: 'center' }}>
+        <input type="date" style={input} value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} />
+        <input style={{ ...input, width: 140 }} inputMode="decimal" placeholder="實際帳戶餘額" value={v.balance} onChange={(e) => setV({ ...v, balance: e.target.value.replace(/[^\d.]/g, '') })} />
+        <input style={{ ...input, minWidth: 240, flex: 1 }} placeholder="原因（必填，例：月底點算現金差額）" value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
+        <button style={btn(C.primary)} disabled={busy} onClick={save}>{busy ? '…' : '更新'}</button>
+        <button style={ghost} onClick={onClose}>取消</button>
+      </div>
+      {diff != null && diff !== 0 && <div style={{ fontSize: 13, marginTop: 6, color: diff > 0 ? C.in : C.out }}>差額 {diff > 0 ? '+' : '−'}${fmt(Math.abs(diff))}（記一筆{diff > 0 ? '收入' : '支出'}）</div>}
+      {msg && <div style={{ color: C.danger, fontSize: 13, marginTop: 6 }}>{msg}</div>}
+    </div>
+  );
+}
+
 function FundBook({ fund, stores, subjects, storeName, onChanged, onEditFund }) {
   const [filter, setFilter] = useState({ from: '', to: '', direction: '', keyword: '', include_void: false });
   const [data, setData] = useState({ rows: [], opening_balance: 0, balance: 0 });
   const [adding, setAdding] = useState(null);   // 'in' | 'out'
+  const [adjusting, setAdjusting] = useState(false);   // 手動輸入帳戶餘額（2026-12-11）
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState(null);
 
@@ -135,11 +175,13 @@ function FundBook({ fund, stores, subjects, storeName, onChanged, onEditFund }) 
         <b style={{ fontSize: 16 }}>{fund.name}</b>
         <span style={{ fontSize: 13, color: C.muted }}>餘額 <b style={{ color: fund.balance < 0 ? C.danger : C.primary }}>${fmt(fund.balance)}</b></span>
         <button style={{ ...ghost, padding: '4px 10px' }} onClick={onEditFund}>修改金庫</button>
+        <button style={{ ...ghost, padding: '4px 10px' }} onClick={() => setAdjusting(true)}>✏️ 更新帳戶餘額</button>
         <div style={{ flex: 1 }} />
         <button style={btn(C.in)} onClick={() => setAdding('in')}>＋ 收入</button>
         <button style={btn(C.out)} onClick={() => setAdding('out')}>－ 支出</button>
       </div>
 
+      {adjusting && <BalanceForm fund={fund} onClose={() => setAdjusting(false)} onSaved={(m) => { setAdjusting(false); setMsg(m); load(); onChanged(); }} />}
       {adding && <TxnForm fund={fund} direction={adding} stores={stores} subjects={subjects} onClose={() => setAdding(null)}
         onSaved={(m) => { setAdding(null); setMsg(m); load(); onChanged(); }} />}
       {msg && <div style={{ ...card, color: msg.startsWith('⚠') ? C.danger : C.ok, padding: 10 }}>{msg}</div>}
