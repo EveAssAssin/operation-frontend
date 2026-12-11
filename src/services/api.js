@@ -250,9 +250,9 @@ export const checksApi = {
       { responseType: 'blob' }
     ),
   exportUnpaid: () =>
-    api.post('/checks/export-unpaid', null, { responseType: 'blob' }),
+    api.post('/checks/export-unpaid', {}, { responseType: 'blob' }),
   // 台灣假日
-  refreshHolidays: (year)          => api.post('/checks/holidays/refresh', null, { params: { year } }),
+  refreshHolidays: (year)          => api.post('/checks/holidays/refresh', {}, { params: { year } }),
   // 通知名單
   getTargets:      ()              => api.get('/checks/notify-targets'),
   createTarget:    (data)          => api.post('/checks/notify-targets', data),
