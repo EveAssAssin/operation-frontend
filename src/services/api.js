@@ -750,6 +750,7 @@ export const vendorPaymentApi = {
   submitRequest:        (id)                  => api.post(`/vendor-payment/requests/${id}/submit`),
   approveRequest:       (id, accounting)      => api.post(`/vendor-payment/requests/${id}/approve`, accounting ? { accounting } : {}),
   setAccounting:        (id, body)            => api.patch(`/vendor-payment/requests/${id}/accounting`, body),
+  setInternalNote:      (id, note)            => api.patch(`/vendor-payment/requests/${id}/internal-note`, { internal_note: note }),   // 樂活內部備註（2026-12-11）
   rejectRequest:        (id, reason)          => api.post(`/vendor-payment/requests/${id}/reject`, { reason }),
   markPaid:             (id)                  => api.post(`/vendor-payment/requests/${id}/mark-paid`),
   // 附件

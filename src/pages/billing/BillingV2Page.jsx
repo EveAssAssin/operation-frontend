@@ -850,6 +850,8 @@ function VendorPaymentDetailModal({ requestId, onClose }) {
           </div>
         )}
 
+        <InternalNote id={data.id} value={data.internal_note || ''} by={data.internal_note_by} at={data.internal_note_at} />
+
         {data.rejection_reason && (
           <div style={{ padding: 10, background: '#fff0f0', border: '1px solid #feb2b2', borderRadius: 6, fontSize: 12, color: '#c53030' }}>
             <b>退回原因：</b>{data.rejection_reason}
@@ -3422,3 +3424,23 @@ const successBox = { background: '#f0fff4', border: '1px solid #c6f6d5', borderR
 const th = { padding: '10px 12px', textAlign: 'left', fontWeight: 600, fontSize: 12, color: '#4a5568', borderBottom: '2px solid #e2e8f0' };
 const td = { padding: '10px 12px', borderBottom: '1px solid #f0f0f0', verticalAlign: 'middle' };
 const trHover = { transition: 'background 0.1s' };
+
+// 樂活內部備註（2026-12-11 Louis）：會計／營運部自己的備註，廠商看不到；任何狀態都能改
+function InternalNote({ id, value, by, at }) {
+  const [v, setV] = useState(value);
+  const [saved, setSaved] = useState({ value, by, at });
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { const r = await vendorPaymentApi.setInternalNote(id, v); const d = r && r.data ? r.data : r; setSaved({ value: v, by: d && d.internal_note_by, at: d && d.internal_note_at }); }
+    catch (e) { alert('儲存失敗：' + (e.message || e)); } finally { setBusy(false); }
+  };
+  return <div style={{ padding: 12, background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 6 }}>
+    <div style={{ fontSize: 12, fontWeight: 700, color: '#92400e', marginBottom: 6 }}>🔒 樂活內部備註（廠商看不到）</div>
+    <textarea rows={2} value={v} onChange={(e) => setV(e.target.value)} placeholder="例：已跟廠商確認少開一張發票、下期補" style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: '1px solid #e0d5c8', borderRadius: 4, fontSize: 13, resize: 'vertical', fontFamily: 'inherit' }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, fontSize: 11, color: '#a0aec0' }}>
+      <span style={{ flex: 1 }}>{saved.at ? `最後修改：${saved.by || ''} ${new Date(saved.at).toLocaleString('zh-TW')}` : ''}</span>
+      {v !== saved.value && <button onClick={save} disabled={busy} style={{ padding: '4px 12px', borderRadius: 4, border: 'none', background: '#92400e', color: '#fff', fontSize: 12, cursor: 'pointer' }}>{busy ? '儲存中…' : '儲存'}</button>}
+    </div>
+  </div>;
+}

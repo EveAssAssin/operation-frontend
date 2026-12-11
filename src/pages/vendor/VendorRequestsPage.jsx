@@ -285,7 +285,7 @@ function DetailModal({ requestId, onClose }) {
           )}
         </div>
 
-        {data.description && (
+        {canEdit ? <DescEdit id={data.id} value={data.description || ''} onSaved={load} /> : data.description && (
           <div style={{ padding: 10, background: '#fff', border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 13, whiteSpace: 'pre-wrap' }}>
             {data.description}
           </div>
@@ -451,4 +451,17 @@ export function AllocEditor({ data, canEdit, onSaved, save, loadTargets, account
       )}
     </div>
   );
+}
+
+// 請款說明／備註：送審前可以改（2026-12-11 Louis）
+function DescEdit({ id, value, onSaved }) {
+  const [v, setV] = useState(value);
+  const [busy, setBusy] = useState(false);
+  const dirty = v !== value;
+  const save = async () => { setBusy(true); try { await vendorApi.updateRequest(id, { description: v }); onSaved && onSaved(); } catch (e) { alert('儲存失敗：' + (e.message || e)); } finally { setBusy(false); } };
+  return <div>
+    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>📝 說明／備註</div>
+    <textarea rows={3} value={v} onChange={(e) => setV(e.target.value)} placeholder="要給樂活的說明（例：這期包含哪幾張訂單、特殊情況）" style={{ width: '100%', boxSizing: 'border-box', padding: 8, border: `1px solid ${C.border}`, borderRadius: 6, fontSize: 13, resize: 'vertical', fontFamily: 'inherit' }} />
+    {dirty && <div style={{ textAlign: 'right', marginTop: 4 }}><button onClick={save} disabled={busy} style={btn.small}>{busy ? '儲存中…' : '儲存說明'}</button></div>}
+  </div>;
 }
