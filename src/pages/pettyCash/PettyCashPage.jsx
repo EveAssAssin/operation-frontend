@@ -243,6 +243,11 @@ function TxnRow({ t, open, onToggle, storeName, onChanged }) {
     setBusy(true);
     try { await pettyCashApi.uploadFiles(t.id, fs); await loadFiles(); } catch (er) { alert(errMsg(er)); } finally { setBusy(false); e.target.value = ''; }
   };
+  const delFile = async (f) => {
+    if (!window.confirm(`刪除單據「${f.name}」？`)) return;
+    setBusy(true);
+    try { await pettyCashApi.deleteFile(f.id); await loadFiles(); } catch (er) { alert(errMsg(er)); } finally { setBusy(false); }
+  };
   const saveEd = async () => {
     try { await pettyCashApi.updateTxn(t.id, ed); setEd(null); onChanged('已更新'); } catch (e) { onChanged('⚠ ' + errMsg(e)); }
   };
@@ -298,9 +303,13 @@ function TxnRow({ t, open, onToggle, storeName, onChanged }) {
               <b>單據照片</b>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                 {(files || []).map((f) => (
-                  <a key={f.id} href={f.url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
-                    {f.kind === 'image' && f.url ? <img src={f.url} alt={f.name} style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 6, border: '1px solid #e2e8f0' }} /> : `📄 ${f.name}`}
-                  </a>
+                  <div key={f.id} style={{ position: 'relative', maxWidth: 160, fontSize: 12 }}>
+                    <a href={f.url} target="_blank" rel="noreferrer" title={f.name}>
+                      {f.kind === 'image' && f.url ? <img src={f.url} alt={f.name} style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 6, border: '1px solid #e2e8f0', display: 'block' }} /> : '📄 '}
+                      <span style={{ display: 'inline-block', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{f.name}</span>
+                    </a>
+                    {!isVoid && <button type="button" aria-label={`刪除 ${f.name}`} disabled={busy} onClick={() => delFile(f)} style={{ border: 'none', background: 'none', color: C.danger, cursor: 'pointer', fontSize: 12 }}>✕ 刪除</button>}
+                  </div>
                 ))}
                 {files && !files.length && <span style={{ fontSize: 12, color: C.muted }}>還沒有</span>}
               </div>
@@ -316,6 +325,34 @@ function TxnRow({ t, open, onToggle, storeName, onChanged }) {
   );
 }
 
+const MAX_FILES = 10;   // 後端一次最多收 10 個、每個 20MB（routes/pettyCash.js）
+const MAX_MB = 20;
+const isPic = (f) => /^image\//.test(f.type || '') && !/hei[cf]/i.test(`${f.type} ${f.name}`);   // HEIC 瀏覽器畫不出縮圖，當一般檔案列檔名
+/** 還沒存檔的單據：縮圖＋檔名，可點開看、可拿掉（2026-12-15 市場部回報 #471） */
+function PendingFiles({ files, onRemove }) {
+  const [urls, setUrls] = useState([]);
+  useEffect(() => {
+    const u = files.map((f) => URL.createObjectURL(f));
+    setUrls(u);
+    return () => u.forEach((x) => URL.revokeObjectURL(x));
+  }, [files]);
+  if (!files.length) return null;
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+      {files.map((f, i) => (
+        <div key={`${f.name}-${f.size}-${f.lastModified}`} style={{ position: 'relative', width: 104, border: '1px solid #e2e8f0', borderRadius: 6, background: '#fff', padding: 4 }}>
+          <a href={urls[i]} target="_blank" rel="noreferrer" title={`點開看：${f.name}`} style={{ display: 'block', textDecoration: 'none', color: '#4a5568', fontSize: 11 }}>
+            {isPic(f) ? <img src={urls[i]} alt={f.name} style={{ width: '100%', height: 72, objectFit: 'cover', borderRadius: 4, display: 'block' }} />
+              : <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📄</div>}
+            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 2 }}>{f.name}</div>
+          </a>
+          <button type="button" aria-label={`拿掉 ${f.name}`} onClick={() => onRemove(i)} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 'none', background: C.danger, color: '#fff', cursor: 'pointer', fontSize: 12, lineHeight: '22px', padding: 0 }}>✕</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TxnForm({ fund, direction, stores, subjects, onClose, onSaved }) {
   const isOut = direction === 'out';
   const [f, setF] = useState({ txn_date: today(), amount: '', category: '', description: '', payee: '', receipt_no: '', handled_by: fund.keeper_name || '',
@@ -325,6 +362,16 @@ function TxnForm({ fund, direction, stores, subjects, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // 可以分好幾次選，選過的留著；同一個檔案不重複加
+  const addFiles = (e) => {
+    const picked = [...(e.target.files || [])]; e.target.value = '';
+    const big = picked.filter((x) => x.size > MAX_MB * 1024 * 1024);
+    const key = (x) => `${x.name}-${x.size}-${x.lastModified}`;
+    const next = [...files];
+    for (const x of picked) if (!big.includes(x) && !next.some((y) => key(y) === key(x))) next.push(x);
+    setFiles(next.slice(0, MAX_FILES));
+    setMsg(big.length ? `${big.map((x) => x.name).join('、')} 超過 ${MAX_MB}MB，沒有加入` : next.length > MAX_FILES ? `一次最多 ${MAX_FILES} 個檔案，其餘存檔後再到那筆紀錄補上傳` : '');
+  };
   const total = Number(f.amount) || 0;
   const allocSum = allocs.reduce((s, a) => s + (Number(a.amount) || 0), 0);
   // 只有一列時，分配金額自動＝支出金額
@@ -344,9 +391,10 @@ function TxnForm({ fund, direction, stores, subjects, onClose, onSaved }) {
       const body = { ...f, fund_id: fund.id, direction, amount: total, post_to_ledger: isOut && f.post_to_ledger };
       if (body.post_to_ledger) body.allocations = allocsEff.map((a) => ({ ...a, amount: Number(a.amount) }));
       const r = await pettyCashApi.createTxn(body);
-      if (files.length && r.data && r.data.id) { try { await pettyCashApi.uploadFiles(r.data.id, files); } catch (e) { /* 照片失敗不擋 */ } }
+      let upErr = '';   // 單據失敗不擋登記，但要講（錢已經記了，不能讓人以為單據也上去了）
+      if (files.length && r.data && r.data.id) { try { await pettyCashApi.uploadFiles(r.data.id, files); } catch (e) { upErr = errMsg(e); } }
       const sh = r.data && r.data.posting && r.data.posting.shifted && r.data.posting.shifted.length ? `（${r.data.posting.shifted.join('；')}）` : '';
-      onSaved(`已登記${isOut ? '支出' : '收入'} $${fmt(total)}${body.post_to_ledger ? '，已列入門市月報' + sh : ''}`);
+      onSaved(`${upErr ? '⚠ ' : ''}已登記${isOut ? '支出' : '收入'} $${fmt(total)}${body.post_to_ledger ? '，已列入門市月報' + sh : ''}${upErr ? `；但單據沒有上傳成功（${upErr}），請點開下面那筆紀錄重新上傳` : ''}`);
     } catch (e) { setMsg(errMsg(e)); }
     finally { setBusy(false); }
   };
@@ -401,10 +449,11 @@ function TxnForm({ fund, direction, stores, subjects, onClose, onSaved }) {
         </div>
       )}
 
+      <PendingFiles files={files} onRemove={(i) => setFiles(files.filter((_, j) => j !== i))} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
         <label style={{ ...ghost, display: 'inline-block', padding: '5px 10px' }}>
-          📎 單據照片{files.length ? `（${files.length}）` : ''}
-          <input type="file" accept="image/*,application/pdf" multiple style={{ display: 'none' }} onChange={(e) => setFiles([...(e.target.files || [])])} />
+          📎 {files.length ? `再加單據（已選 ${files.length}）` : '單據照片／PDF（可多選）'}
+          <input type="file" accept="image/*,application/pdf" multiple style={{ display: 'none' }} onChange={addFiles} />
         </label>
         <div style={{ flex: 1 }} />
         {msg && <span style={{ color: C.danger, fontSize: 13 }}>{msg}</span>}

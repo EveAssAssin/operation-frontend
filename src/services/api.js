@@ -825,6 +825,7 @@ export const pettyCashApi = {
   voidTxn:     (id, reason) => api.post(`/petty-cash/txns/${id}/void`, { reason }),
   files:       (id)         => api.get(`/petty-cash/txns/${id}/files`),
   uploadFiles: (id, files)  => { const fd = new FormData(); for (const f of files) fd.append('files', f); return api.post(`/petty-cash/txns/${id}/files`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }); },
+  deleteFile:  (fileId)     => api.delete(`/petty-cash/files/${fileId}`),   // 單據標作廢（後端 voidOne，檔案留著）
 };
 
 export const vendorManageApi = {

@@ -157,7 +157,8 @@ export default function ReportBug({ user, onClose }) {
     setErr('');
     let stream = null;
     const md = navigator.mediaDevices;
-    if (md && md.getDisplayMedia) {
+    const mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));   // 手機的「分享畫面」會截到系統的錄影提示（#475；市場部 276b92c 同一招）
+    if (md && md.getDisplayMedia && !mobile) {
       setCapturing(true);
       try {
         // 要在點擊當下呼叫（瀏覽器規定）；Chrome／Edge 會優先選這個分頁
