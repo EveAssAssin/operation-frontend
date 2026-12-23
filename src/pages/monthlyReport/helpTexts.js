@@ -77,7 +77,7 @@ export const DEFAULT_ROW_HELP = (row) => (row && row.group === 'revenue' ? REV_H
 // 月報頁的矇版導覽（全部門市一覽／單店各一套）
 export const TOUR_OVERVIEW = [
   { sel: '[data-yaya="mr-month"]', title: '先選月份', body: '月報看的是「列入這個月月報」的帳。每月 26 號前送到的帳列當月，之後送到的列下個月。' },
-  { sel: '[data-yaya="mr-close"]', title: '送審閱與關帳', body: '會計整理完按「送審閱」（＝月報完成）。主管看過按「關帳」，數字就凍結，店長和股東才看得到；要改必須「重開」並寫原因。' },
+  { sel: '[data-yaya="mr-close"]', title: '月報完成與關帳', body: '整理完按「月報確認完成」，會問要不要發送關帳審核；發送後總經理在諮詢頻道收到，看過按關帳，數字就凍結並公開給店長和股東。要改必須由最高管理者「重開」並寫原因。' },
   { sel: '[data-yaya="mr-cardfee"]', title: '刷卡手續費費率', body: '每一種 ERP 付款方式設一次費率（％＋每筆固定），之後每月自動算每家店的刷卡手續費。' },
   { sel: '[data-yaya="mr-import"]', title: 'Excel 匯入', body: '勞健保、實收這類每月手填的數字，可以下載範本一次填好全部門市再上傳；先預覽、確認才寫入。' },
   { sel: '[data-yaya="mr-amort"]', title: '分攤開帳', body: '一筆費用要分好幾個月算（招牌、整修、年度保險），填一次總額和月數，每個月自動列一筆；零頭放最後一個月。' },
@@ -90,5 +90,5 @@ export const TOUR_STORE = [
   { sel: '[data-yaya="mr-left"]', title: '支出明細', body: '每一列點一下展開，看是哪幾筆、從哪個系統來。要改用「手填金額」（整格改）或「調帳 ＋／−」（在系統數字上加減，要寫原因）。' },
   { sel: '[data-yaya="mr-profit"]', title: '盈餘與成本率', body: '總盈餘＝實收 − 支出；成本率超過目標會標紅。' },
   { sel: '[data-yaya="mr-dividend"]', title: '分紅', body: '扣掉行銷基金、折舊、保留盈餘後的可分配，依股東持股％分。' },
-  { sel: '[data-yaya="mr-close"]', title: '送審閱／關帳', body: '這家店整理完可以單獨送審閱或關帳；也可以在全部門市一次處理。' },
+  { sel: '[data-yaya="mr-close"]', title: '月報完成／送關帳審核', body: '這家店整理完可以單獨按「月報確認完成」並發送關帳審核；也可以在全部門市一次處理。' },
 ];

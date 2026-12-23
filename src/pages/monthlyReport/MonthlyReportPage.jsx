@@ -178,7 +178,7 @@ export default function MonthlyReportPage() {
         <select data-yaya="mr-month" value={ym} onChange={(e) => setYm(e.target.value)} style={S.input}>{months().map((m) => <option key={m} value={m}>{m}</option>)}</select>
         {store && <button style={S.btn} onClick={() => setStore('')}>‹ 全部門市</button>}
         {store && <a style={{ fontSize: 13, color: '#3182ce' }} href={`/store-profile?store=${store}&ym=${ym}`}>🏪 門市基礎設定（合約、付款狀態）</a>}
-        {store && rep && <span style={{ fontWeight: 600 }}>{rep.store_name || store}　<span style={S.tag(closed ? '#2f855a' : '#718096')}>{closed ? '已關帳' : rep.status === 'review' ? '月報完成・待關帳' : '整理中'}</span></span>}
+        {store && rep && <span style={{ fontWeight: 600 }}>{rep.store_name || store}　<span style={S.tag(closed ? '#2f855a' : '#718096')}>{closed ? '已關帳' : rep.status === 'review' ? (rep.report && rep.report.close_request_at ? '已送關帳審核' : '月報完成・未送審') : '整理中'}</span></span>}
         <button style={S.btn} onClick={() => (store ? loadReport() : loadOverview())} disabled={loading}>{loading ? '讀取中…' : '重新整理'}</button>
         <button style={S.btn} onClick={() => (store ? tourStore.start() : tourAll.start())}>📖 使用說明</button>
       </div>
@@ -203,7 +203,7 @@ export default function MonthlyReportPage() {
             <tbody>
               {ov.stores.map((s) => (
                 <tr key={s.store}>
-                  <td style={S.td}>{s.store_name}<div style={S.sub}>{s.store}　<span style={S.tag(s.status === 'closed' ? '#2f855a' : s.status === 'review' ? '#b7791f' : '#a0aec0')}>{s.status === 'closed' ? '已關帳' : s.status === 'review' ? '月報完成・待關帳' : '整理中'}</span></div></td>
+                  <td style={S.td}>{s.store_name}<div style={S.sub}>{s.store}　<span style={S.tag(s.status === 'closed' ? '#2f855a' : s.status === 'review' ? '#b7791f' : '#a0aec0')}>{s.status === 'closed' ? '已關帳' : s.status === 'review' ? (s.requested ? '已送關帳審核' : '月報完成・未送審') : '整理中'}</span></div></td>
                   <td style={{ ...S.td, ...S.num }}>{fmt(s.sales_total)}</td>
                   <td style={{ ...S.td, ...S.num }}>{fmt(s.receipt_total)}</td>
                   <td style={{ ...S.td, ...S.num }}>{fmt(s.glasses_sales)}</td>

@@ -1,27 +1,35 @@
-// 門市月報關帳流程（2026-10-20）：整理中 → 送審閱（會計）→ 關帳（Louis，存快照、數字凍結）→ 重開要寫原因
+// 門市月報關帳流程（2026-10-20；2026-12-23 改）：整理中 → 月報確認完成 →（跳出）發送關帳審核到諮詢頻道 → 總經理看過關帳（存快照、數字凍結）→ 重開要寫原因
+// 這頁的「關帳／重開」只有最高管理者看得到；營運副理走審核
 // 關帳後店長才在市場部「店長評核」看得到月報、寫心得
 import { useState } from 'react';
 import { ledgerApi } from '../../services/api';
 import HelpTip from '../../components/help/HelpTip';
+import { useAuth } from '../../contexts/AuthContext';
 
 const errMsg = (e) => (e && e.response && e.response.data && e.response.data.message) || (e && e.message) || '失敗';
 
 export default function CloseBar({ ym, store, status, report, onDone }) {
+  const { user } = useAuth();
+  const boss = !!user && user.role === 'super_admin';
   const [ask, setAsk] = useState(null);      // { action, label }
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [note, setNote] = useState((report && report.reviewer_note) || '');
 
-  const go = async () => {
+  const send = (action) => ledgerApi.status({ ym, stores: store ? [store] : 'all', action, reason }).then((r) => {
+    const d = r.data || {}, bad = (d.results || []).filter((x) => x.skip || x.error);
+    return `${d.done} 家${bad.length ? `；略過 ${bad.length} 家（${bad.slice(0, 5).map((x) => `${x.store} ${x.skip || x.error}`).join('、')}${bad.length > 5 ? '…' : ''}）` : ''}`;
+  });
+  // request＝標完成後接著發送關帳審核
+  const go = async (request) => {
     if (!ask) return;
     if (ask.action === 'reopen' && !reason.trim()) { setMsg('重開一定要寫原因'); return; }
     setBusy(true); setMsg('');
     try {
-      const r = await ledgerApi.status({ ym, stores: store ? [store] : 'all', action: ask.action, reason });
-      const d = r.data || {};
-      const skipped = (d.results || []).filter((x) => x.skip || x.error);
-      setMsg(`完成 ${d.done} 家${skipped.length ? `；略過 ${skipped.length} 家（${skipped.slice(0, 5).map((x) => `${x.store} ${x.skip || x.error}`).join('、')}${skipped.length > 5 ? '…' : ''}）` : ''}`);
+      let m = `${ask.label}：${await send(ask.action)}`;
+      if (request === true) m += `\n發送關帳審核：${await send('request')}`;
+      setMsg(m);
       setAsk(null); setReason('');
       onDone && onDone();
     } catch (e) { setMsg(errMsg(e)); }
@@ -32,26 +40,40 @@ export default function CloseBar({ ym, store, status, report, onDone }) {
   };
 
   const btns = store
-    ? [status === 'draft' && ['submit', '✅ 月報完成'], status !== 'closed' && ['close', '🔒 關帳'], status === 'closed' && ['reopen', '重開']].filter(Boolean)
-    : [['submit', '✅ 全部月報完成'], ['close', '🔒 全部關帳'], ['reopen', '全部重開']];
+    ? [status === 'draft' && ['submit', '✅ 月報確認完成'], status === 'review' && !(report && report.close_request_at) && ['request', '📮 發送關帳審核'], boss && status !== 'closed' && ['close', '🔒 關帳'], boss && status === 'closed' && ['reopen', '重開']].filter(Boolean)
+    : [['submit', '✅ 全部月報確認完成'], ['request', '📮 發送關帳審核（已完成的門市）'], boss && ['close', '🔒 全部關帳'], boss && ['reopen', '全部重開']].filter(Boolean);
   return (
     <div style={S.card} data-yaya="mr-close">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>🔒 月報完成與關帳</b>
-        <HelpTip title="月報完成與關帳" body={'流程：整理中 → 會計按「月報完成」（＝送主管審閱）→ 主管看過按「關帳」。\n關帳會把整份數字存成快照凍結，之後帳本再變也不影響；關帳後店長（店長評核）和股東（App 投資管理）才看得到。\n只有最高管理者能關帳、重開；重開一定要寫原因。\n在全部門市一覽按，是一次處理所有門市；在單店月報按，只處理那一家。'} />
-        <span style={S.sub}>整理中 → 月報完成（會計）→ 關帳（主管；數字凍結、店長與股東才看得到）</span>
+        <HelpTip title="月報完成與關帳" body={'流程：整理中 → 按「月報確認完成」→ 選「發送關帳審核」→ 總經理在諮詢頻道收到，看過按關帳。\n先不發送也可以，之後再按「📮 發送關帳審核」。總經理退回的話會回到整理中，原因在諮詢頻道。\n關帳會把整份數字存成快照凍結，之後帳本再變也不影響；關帳後店長（店長評核）和股東（App 投資管理）才看得到。\n只有最高管理者能關帳、重開；重開一定要寫原因。\n在全部門市一覽按，是一次處理所有門市；在單店月報按，只處理那一家。'} />
+        <span style={S.sub}>整理中 → 月報確認完成 → 發送關帳審核 → 總經理關帳（數字凍結、公開給店長與股東）</span>
         {btns.map(([a, l]) => <button key={a} style={S.btn} disabled={busy} onClick={() => { setAsk({ action: a, label: l }); setMsg(''); }}>{l}</button>)}
       </div>
-      {ask && (
+      {store && status === 'review' && report && report.close_request_at && <div style={{ ...S.sub, marginTop: 6, color: '#b7791f' }}>📮 關帳審核已送出（{report.close_request_by}，{new Date(report.close_request_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}），等總經理關帳</div>}
+      {ask && ask.action === 'submit' && (
+        <div style={S.mask} onClick={() => !busy && setAsk(null)}>
+          <div style={S.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <b style={{ fontSize: 16 }}>{store ? '' : '全部門市'}{ym} 月報確認完成，要發送關帳審核嗎？</b>
+            <div style={{ ...S.sub, margin: '8px 0 14px' }}>發送後會到總經理的諮詢頻道，他看過按關帳，這份月報就會公開給有權限的人。</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button style={{ ...S.btn, padding: '8px 14px', background: '#2b6cb0', color: '#fff' }} disabled={busy} onClick={() => go(true)}>{busy ? '處理中…' : '📮 發送關帳審核'}</button>
+              <button style={{ ...S.btn, padding: '8px 14px' }} disabled={busy} onClick={() => go()}>只標完成，先不發送</button>
+              <button style={S.link} disabled={busy} onClick={() => setAsk(null)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {ask && ask.action !== 'submit' && (
         <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <b>確定要「{ask.label}」{store ? '' : `${ym} 全部門市`}？</b>
           {ask.action === 'reopen' && <input style={{ ...S.input, minWidth: 260 }} placeholder="重開原因（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />}
           {ask.action === 'close' && <span style={S.sub}>關帳會存下現在的整份數字，之後帳本再變也不會改到這份。</span>}
-          <button style={{ ...S.btn, background: '#2b6cb0', color: '#fff' }} disabled={busy} onClick={go}>{busy ? '處理中…' : '確定'}</button>
+          <button style={{ ...S.btn, background: '#2b6cb0', color: '#fff' }} disabled={busy} onClick={() => go()}>{busy ? '處理中…' : '確定'}</button>
           <button style={S.link} onClick={() => setAsk(null)}>取消</button>
         </div>
       )}
-      {msg && <div style={{ marginTop: 6, fontSize: 13, color: '#2c5282' }}>{msg}</div>}
+      {msg && <div style={{ marginTop: 6, fontSize: 13, color: '#2c5282', whiteSpace: 'pre-wrap' }}>{msg}</div>}
       {store && (
         <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div>
@@ -73,6 +95,8 @@ export default function CloseBar({ ym, store, status, report, onDone }) {
 const S = {
   card: { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 16, marginBottom: 16 },
   sub: { fontSize: 12, color: '#718096' },
+  mask: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 1000 },
+  modal: { background: '#fff', borderRadius: 10, padding: 20, maxWidth: 440, width: '100%' },
   btn: { padding: '4px 10px', border: '1px solid #cbd5e0', borderRadius: 6, background: '#fff', cursor: 'pointer', fontSize: 13 },
   link: { border: 'none', background: 'none', color: '#3182ce', cursor: 'pointer', padding: 0, fontSize: 13 },
   input: { padding: 6, border: '1px solid #cbd5e0', borderRadius: 6, fontSize: 13, boxSizing: 'border-box' },
