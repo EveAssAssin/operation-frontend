@@ -114,7 +114,7 @@ function Detail({ id }) {
         {h.other_notes && <div style={{ fontSize: 13, marginTop: 6, whiteSpace: 'pre-wrap' }}>其他重要事項：{h.other_notes}</div>}
         <div style={{ display: 'flex', gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
           {sig(h.kind === 'resign' ? (h.resign_kind === 'suspend' ? '停薪人員' : '離職人員') : '原人員', h.from_signature, h.from_signed_at)}
-          {sig(h.kind === 'resign' ? '確認人' : '後人員', h.to_signature, h.to_signed_at)}
+          {(h.receivers || [{ name: h.to_name, signature: h.to_signature, signed_at: h.to_signed_at }]).map((x) => <div key={x.app || x.name}>{sig(`${h.kind === 'resign' ? '確認人' : '後人員'} ${x.name}`, x.signature, x.signed_at)}</div>)}
           {h.kind !== 'resign' && sig('營運部', h.third_signature, h.third_signed_at)}
         </div>
       </div>
