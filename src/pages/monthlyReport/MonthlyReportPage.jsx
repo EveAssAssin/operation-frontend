@@ -15,6 +15,7 @@ import { useCoachMarks } from '../../components/help/CoachMarks';
 import { ROW_HELP, REV_HELP, SECTION_HELP, DEFAULT_ROW_HELP, TOUR_OVERVIEW, TOUR_STORE } from './helpTexts';
 import { ledgerApi } from '../../services/api';
 import VoucherBox from '../../components/vouchers/VoucherBox';
+import LineDetail from './LineDetail';
 import SubjectSelect from '../../components/ledger/SubjectSelect';
 
 const fmt = (n) => (n === null || n === undefined ? '—' : Math.round(n).toLocaleString('zh-TW'));
@@ -109,17 +110,10 @@ export default function MonthlyReportPage() {
               <div key={l.source + l.ref_id} style={S.line}>
                 <span style={S.tag(SRC_COLOR[l.source_name] || '#718096')}>{l.source_name}</span>
                 {l.fee_ym && l.fee_ym !== ym && <span style={S.tag('#805ad5')}>{l.fee_ym} 帳</span>}
-                <span style={{ flex: 1 }}>{String(l.ref_title || '').replace(/^｜|｜$/g, '')}
-                  {(l.detail_items || []).length > 0 && (
-                    <button style={{ ...S.linkBtn, marginLeft: 6 }} onClick={(e) => { e.stopPropagation(); const k = 'd' + l.source + l.ref_id; setVOpen((o) => ({ ...o, [k]: !o[k] })); }}>
-                      {vOpen['d' + l.source + l.ref_id] ? '▲ 收起' : `▼ 全部 ${l.detail_items.length} 項`}
-                    </button>
-                  )}
-                  {vOpen['d' + l.source + l.ref_id] && (
-                    <div style={{ margin: '4px 0 2px', padding: '6px 8px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 12, lineHeight: 1.7 }}>
-                      {l.detail_items.map((i, n) => <div key={n}>{i.name} × {i.qty}{i.amount != null ? `　${fmt(i.amount)}` : ''}</div>)}
-                    </div>
-                  )}
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <button style={S.lineBtn} title="點開看底層內容" onClick={(e) => { e.stopPropagation(); const k = 'd' + l.source + l.ref_id; setVOpen((o) => ({ ...o, [k]: !o[k] })); }}>
+                    {vOpen['d' + l.source + l.ref_id] ? '▾' : '▸'} {String(l.ref_title || '').replace(/^｜|｜$/g, '') || l.source_name}
+                  </button>
                   {l.subject_name && <span style={S.tag(l.subject_set ? '#2c7a7b' : '#a0aec0')} title={l.subject_set ? '會計科目' : '沒選過，暫用這格的預設科目'}>{l.subject_set ? '' : '預設・'}{l.subject_name}</span>}
                   {!closed && !l.subject_set && (l.source === 'bill' || String(l.source || '').startsWith('manual_')) && (
                     <SubjectSelect ledgerCode={l.source === 'bill' ? undefined : (l.ledger_code || row.code)} value="" placeholder="補選科目" style={{ fontSize: 12, padding: 2 }}
@@ -132,6 +126,7 @@ export default function MonthlyReportPage() {
                       {(l.vouchers || []).length ? `📎 憑證 ${l.vouchers.length}` : '📎 缺憑證'}
                     </button>
                   )}
+                  {vOpen['d' + l.source + l.ref_id] && <LineDetail line={l} store={store} ym={ym} />}
                   {rep.vouchers_visible && vOpen[l.source + l.ref_id] && (
                     <VoucherBox refType={l.voucher_ref && l.voucher_ref.type} refId={l.voucher_ref && l.voucher_ref.id}
                       initial={l.vouchers || []} readOnly={!l.voucher_ref}
@@ -386,12 +381,13 @@ const S = {
   num: { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
   groupHead: { padding: '8px', background: '#edf2f7', fontWeight: 600 },
   sub: { fontSize: 12, color: '#718096' },
-  line: { display: 'flex', gap: 8, alignItems: 'center', padding: '3px 0', fontSize: 13 },
+  line: { display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0', fontSize: 13 },
   kpi: { border: '1px solid #e2e8f0', borderRadius: 8, padding: '8px 12px', minWidth: 160 },
   tag: (c) => ({ display: 'inline-block', marginLeft: 6, padding: '0 6px', borderRadius: 10, fontSize: 11, color: c, border: `1px solid ${c}` }),
   input: { padding: '4px 8px', border: '1px solid #cbd5e0', borderRadius: 4 },
   btn: { padding: '4px 10px', border: '1px solid #cbd5e0', borderRadius: 4, background: '#fff', cursor: 'pointer' },
   primary: { padding: '4px 14px', border: 'none', borderRadius: 4, background: '#3182ce', color: '#fff', cursor: 'pointer' },
+  lineBtn: { border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', padding: '4px 0', font: 'inherit', textAlign: 'left', wordBreak: 'break-word' },
   linkBtn: { border: 'none', background: 'none', color: '#3182ce', cursor: 'pointer', padding: '0 4px', fontSize: 12 },
   warn: { background: '#fffaf0', border: '1px solid #fbd38d', color: '#7b341e', borderRadius: 6, padding: '8px 12px', marginBottom: 12, fontSize: 13 },
   err: { color: '#c53030', margin: '8px 0' },

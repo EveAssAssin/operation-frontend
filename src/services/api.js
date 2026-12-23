@@ -946,6 +946,7 @@ export const ledgerApi = {
   mapCategory:(id, code)  => api.patch(`/ledger/mapping/category/${id}`, { ledger_code: code }),
   addAccount: (body)      => api.post('/ledger/accounts', body),
   storehouseMap:    ()     => api.get('/ledger/storehouse-map'),
+  lineDetail:   (params)    => api.get('/ledger/line-detail', { params }),
   billPosting:  (id)        => api.get(`/ledger/bill/${id}`),
   allocPatch:   (id, body)  => api.patch(`/ledger/allocation/${id}`, body),
   allocSchedule:(id, body)  => api.post(`/ledger/allocation/${id}/schedule`, body),
