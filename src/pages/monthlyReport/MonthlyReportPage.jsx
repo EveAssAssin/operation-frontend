@@ -300,7 +300,7 @@ export default function MonthlyReportPage() {
                   ...Object.entries(R).filter(([, v]) => v && v.custom).map(([k, v]) => card(k, v))])}
               </>);
             })()}
-            <div style={{ marginTop: 4, fontWeight: 600 }}>算獲利用的實收（總實收＋API 支付{rep.totals.extra_in ? '＋自訂收入' : ''}）{fmt(rep.totals.total_in)}</div>
+            <div style={{ marginTop: 4, fontWeight: 600 }}>算獲利用的實收（總實收{rep.totals.extra_in ? '＋自訂收入' : ''}，不加 API 支付與儲值收款）{fmt(rep.totals.total_in)}</div>
             {rep.aimin && rep.aimin.closings && (
               <div style={{ ...S.sub, marginTop: 6 }}>
                 愛民系統（{rep.aimin.name}）：訂單 {rep.aimin.orders} 張、業績 {fmt(rep.aimin.sales)}、收款 {fmt(rep.aimin.paid)}；
@@ -337,8 +337,10 @@ export default function MonthlyReportPage() {
             <div style={S.card} data-yaya="mr-profit">
               <div style={S.cardTitle}>盈餘<HelpTip title="盈餘與成本率" body={SECTION_HELP.profit} /></div>
               <table style={S.table}><tbody>
-                {[['眼鏡支出', rep.totals.glasses_out], ['眼鏡盈餘', rep.totals.glasses_profit], ['藥拋支出', rep.totals.contact_out], ['藥拋盈餘（含 API 支付）', rep.totals.contact_profit], ['總支出', rep.totals.total_out], ['總盈餘', rep.totals.profit]].map(([k, v]) => (
-                  <tr key={k}><td style={S.td}>{k}</td><td style={{ ...S.td, ...S.num, color: v < 0 ? '#c53030' : undefined, fontWeight: k === '總盈餘' ? 700 : 400 }}>{fmt(v)}</td></tr>
+                {[['眼鏡實收', rep.totals.glasses_in], ['眼鏡支出', rep.totals.glasses_out], ['眼鏡盈餘', rep.totals.glasses_profit],
+                  ['藥拋實收', rep.totals.contact_in], ['藥拋支出', rep.totals.contact_out], ['藥拋盈餘', rep.totals.contact_profit],
+                  ['總實收', rep.totals.total_in], ['總支出', rep.totals.total_out], ['總盈餘', rep.totals.profit]].map(([k, v]) => (
+                  <tr key={k}><td style={S.td}>{k}</td><td style={{ ...S.td, ...S.num, color: v < 0 ? '#c53030' : undefined, fontWeight: k.endsWith('盈餘') ? 700 : 400 }}>{fmt(v)}</td></tr>
                 ))}
               </tbody></table>
               <div style={{ ...S.sub, marginTop: 8 }}>成本率（藥拋 ÷ 藥拋實收，其他 ÷ 總實收）</div>
