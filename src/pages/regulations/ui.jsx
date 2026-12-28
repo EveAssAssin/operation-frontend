@@ -92,7 +92,7 @@ export function DocView({ doc, highlight = {}, compact = false, toc = true }) {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                 {c.images.map((im, i) => (
                   <figure key={i} style={{ margin: 0, maxWidth: compact ? '100%' : 360 }}>
-                    <img src={im.url} alt={im.caption || ''} onClick={() => setZoom(im)} style={{ maxWidth: '100%', maxHeight: compact ? 360 : 260, borderRadius: 6, border: `1px solid ${C.line}`, cursor: 'zoom-in', display: 'block' }} />
+                    <img loading="lazy" src={im.url} alt={im.caption || ''} onClick={() => setZoom(im)} style={{ maxWidth: '100%', maxHeight: compact ? 360 : 260, borderRadius: 6, border: `1px solid ${C.line}`, cursor: 'zoom-in', display: 'block' }} />
                     {im.caption && <figcaption style={{ fontSize: 12, color: C.mid }}>{im.caption}</figcaption>}
                   </figure>
                 ))}
