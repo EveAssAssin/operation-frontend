@@ -21,7 +21,7 @@ const ST = { submitted: ['待確認（金額相符）', C.blue, '#ebf8ff'], mism
 export default function CashDepositReviewPage() {
   const [tab, setTab] = useState('review');
   const [msg, setMsg] = useState('');
-  const tabs = [['review', '📥 待審'], ['stores', '🏪 各店總覽'], ['history', '📄 全部紀錄'], ['book', '🏦 本子沒對到的存入'], ['settings', '⚙ 設定']];
+  const tabs = [['review', '📥 待審'], ['daily', '📅 每日銀存'], ['stores', '🏪 各店總覽'], ['history', '📄 全部紀錄'], ['book', '🏦 本子沒對到的存入'], ['settings', '⚙ 設定']];
   return (
     <div style={{ padding: 20, maxWidth: 1300 }}>
       <h2 style={{ margin: '0 0 4px', color: C.primary }}>💵 銀存審核</h2>
@@ -31,6 +31,7 @@ export default function CashDepositReviewPage() {
       </div>
       {msg && <div style={{ ...card, padding: 8, color: msg.startsWith('⚠') ? C.danger : C.ok }}>{msg}<button style={{ float: 'right', border: 'none', background: 'none', cursor: 'pointer' }} onClick={() => setMsg('')}>✕</button></div>}
       {tab === 'review' && <DepositList statuses="mismatch,submitted" setMsg={setMsg} review />}
+      {tab === 'daily' && <DailyTab setMsg={setMsg} />}
       {tab === 'stores' && <StoresTab />}
       {tab === 'history' && <DepositList statuses="" setMsg={setMsg} />}
       {tab === 'book' && <BookTab />}
@@ -106,6 +107,7 @@ function ReviewModal({ id, onClose, onDone }) {
     catch (e) { setErr(errMsg(e)); }
   };
   const can = d && ['submitted', 'mismatch'].includes(d.status);
+  const [fix, setFix] = useState(null);
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={onClose}>
       <div style={{ background: '#fff', borderRadius: 12, width: 'min(920px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 18 }} onClick={(e) => e.stopPropagation()}>
@@ -126,9 +128,10 @@ function ReviewModal({ id, onClose, onDone }) {
               <div style={{ flex: '1 1 300px' }}>
                 <b>涵蓋的 ERP 日結算（現金）</b>
                 <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 6 }}><tbody>
-                  {(d.settlements || []).map((s) => <tr key={s.id}><td style={td}>{s.biz_date}<div style={{ fontSize: 11, color: C.muted }}>{String(s.begin_at || '').slice(5, 16)}～{String(s.end_at || '').slice(5, 16)}</div></td><td style={{ ...td, textAlign: 'right' }}>{money(s.cash)}</td></tr>)}
+                  {(d.settlements || []).map((s) => <tr key={s.id}><td style={td}>{s.biz_date}<div style={{ fontSize: 11, color: C.muted }}>{String(s.begin_at || '').slice(5, 16)}～{String(s.end_at || '').slice(5, 16)}</div><CashWhy s={s} /></td><td style={{ ...td, textAlign: 'right' }}>{money(s.cash)}{can && <div><button style={{ ...ghost, padding: '2px 8px', fontSize: 12, marginTop: 4 }} onClick={() => setFix(s)}>修改</button></div>}</td></tr>)}
                   <tr><td style={{ ...td, fontWeight: 700 }}>合計</td><td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{money(d.expected)}</td></tr>
                 </tbody></table>
+                {fix && <FixCash s={fix} onClose={() => setFix(null)} onDone={() => { setFix(null); cashDepositApi.deposit(id).then((r) => setD(r.data)).catch((e) => setErr(errMsg(e))); }} />}
                 {d.bank_info && <div style={{ marginTop: 8, fontSize: 13, color: C.ok }}>🏦 已對到本子：{d.bank_info.account} {d.bank_info.date} 存入 {money(d.bank_info.amount)}</div>}
               </div>
             </div>
@@ -157,6 +160,82 @@ function ReviewModal({ id, onClose, onDone }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** 這次結算的金額為什麼跟系統不一樣：門市填的溢收減收、會計改的 */
+function CashWhy({ s }) {
+  return <>
+    {(Number(s.over) > 0 || Number(s.short) > 0) && <div style={{ fontSize: 11, color: C.warn }}>門市填 {Number(s.over) > 0 ? `溢收 ${money(s.over)} ` : ''}{Number(s.short) > 0 ? `減收 ${money(s.short)}` : ''}：{s.adjust_reason}</div>}
+    {s.adj_cash != null && <div style={{ fontSize: 11, color: C.blue }}>會計改過（系統金額 {money(s.sys_cash)}）{s.adj_reason ? `：${s.adj_by_name} ${s.adj_reason}` : ''}</div>}
+  </>;
+}
+function FixCash({ s, onClose, onDone }) {
+  const [amount, setAmount] = useState(String(s.cash));
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (clear) => {
+    if (!reason.trim()) return setErr('請寫修改原因');
+    setBusy(true); setErr('');
+    try { await cashDepositApi.adjust(s.id, { amount: amount.trim(), reason: reason.trim(), clear }); onDone(); }
+    catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div style={{ marginTop: 8, padding: 10, border: `1px solid ${C.blue}`, borderRadius: 8, background: '#f7fbff', fontSize: 13 }}>
+      <b>修改 {s.biz_date} 的現金</b>　<span style={{ color: C.muted }}>系統金額 {money(s.sys_cash)}</span>
+      <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+        <input aria-label="改成多少元" type="number" step="1" style={{ ...input, width: 120 }} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input aria-label="修改原因" style={{ ...input, flex: '1 1 180px' }} placeholder="修改原因（必填，門市看得到）" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </div>
+      {err && <div style={{ color: C.danger, marginTop: 4 }}>⚠ {err}</div>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <button style={btn(C.primary)} disabled={busy} onClick={() => save(false)}>儲存</button>
+        {s.adj_cash != null && <button style={ghost} disabled={busy} onClick={() => save(true)}>改回系統金額</button>}
+        <button style={ghost} onClick={onClose}>取消</button>
+      </div>
+    </div>
+  );
+}
+const DEP = { submitted: '已上繳，待審', mismatch: '已上繳，金額不符', approved: '已通過' };
+function DailyTab({ setMsg }) {
+  const [stores, setStores] = useState([]);
+  const [store, setStore] = useState('');
+  const [ym, setYm] = useState(thisYm());
+  const [rows, setRows] = useState(null);
+  const [fix, setFix] = useState(null);
+  useEffect(() => { cashDepositApi.overview(thisYm()).then((r) => setStores(r.data.stores)).catch((e) => setMsg('⚠ ' + errMsg(e))); }, []); // eslint-disable-line
+  const load = useCallback(() => {
+    setRows(null); setFix(null);
+    if (!store || !ym) return;
+    const last = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0)).toISOString().slice(0, 10);
+    cashDepositApi.settlements({ store, from: `${ym}-01`, to: last }).then((r) => setRows(r.data)).catch((e) => setMsg('⚠ ' + errMsg(e)));
+  }, [store, ym]); // eslint-disable-line
+  useEffect(() => { load(); }, [load]);
+  return (
+    <div>
+      <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
+        <select aria-label="門市" style={input} value={store} onChange={(e) => setStore(e.target.value)}><option value="">選門市</option>{stores.map((s) => <option key={s.store_erpid} value={s.store_erpid}>{s.store_name}</option>)}</select>
+        <input aria-label="月份" type="month" style={input} value={ym} onChange={(e) => setYm(e.target.value)} />
+        <span style={{ fontSize: 12, color: C.muted }}>金額不對可以直接改，會記下修改人、時間、原因，門市回報時就用新金額。已通過的要先退回才能改。</span>
+      </div>
+      {store && <div style={{ ...card, overflowX: 'auto' }}>
+        {!rows ? '載入中…' : <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr>{['日期', '系統金額', '應繳金額', '狀態', '修改紀錄', ''].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((s) => <tr key={s.id}>
+              <td style={td}>{s.biz_date}<div style={{ fontSize: 11, color: C.muted }}>{String(s.begin_at || '').slice(5, 16)}～{String(s.end_at || '').slice(5, 16)}</div></td>
+              <td style={{ ...td, textAlign: 'right' }}>{money(s.sys_cash)}</td>
+              <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: s.adj_cash != null ? C.blue : undefined }}>{money(s.cash)}</td>
+              <td style={td}>{DEP[s.dep_status] || '還沒上繳'}</td>
+              <td style={{ ...td, fontSize: 12 }}><CashWhy s={{ ...s, adj_reason: null }} />{(s.edits || []).map((x, i) => <div key={i} style={{ color: C.muted }}>{dt(x.created_at)} {x.by_name}：{money(x.before_cash)} → {money(x.after_cash)}（{x.reason}）</div>)}{fix === s.id && <FixCash s={s} onClose={() => setFix(null)} onDone={() => { setMsg('已修改'); load(); }} />}</td>
+              <td style={td}>{s.dep_status !== 'approved' && fix !== s.id && <button style={{ ...ghost, padding: '3px 10px' }} onClick={() => setFix(s.id)}>修改</button>}</td>
+            </tr>)}
+            {!rows.length && <tr><td colSpan={6} style={{ ...td, textAlign: 'center', color: C.muted, padding: 20 }}>這個月沒有結算</td></tr>}
+          </tbody>
+        </table>}
+      </div>}
     </div>
   );
 }
