@@ -1,5 +1,5 @@
 // pages/bankLedger/CashDepositReviewPage.jsx —— 金流 → 銀存審核（2026-11-24）
-// 門市在 App「營運工具 → 銀存回報」看 ERP 日結算現金、存好拍存款單上繳（AI 讀金額＝應繳才收；不符要寫原因）
+// 門市在 App「營運工具 → 銀存回報」看 ERP 日結算現金、存好拍存款單上繳（2026-12-28 起門市手動填存入金額，＝應繳才收；不符要寫原因。舊單是 AI 讀的）
 // 這裡：① 各店總覽（應繳／已通過／待確認／金額不符／沒繳、逾期）② 待審清單（不符的特別標）③ 審核（可指定本子哪一筆）
 //       ④ 現金銀存專用本子：匯入明細後自動對帳，一對一同金額就自動通過 ⑤ 本子有存入但沒人回報
 import { useCallback, useEffect, useState } from 'react';
@@ -25,7 +25,7 @@ export default function CashDepositReviewPage() {
   return (
     <div style={{ padding: 20, maxWidth: 1300 }}>
       <h2 style={{ margin: '0 0 4px', color: C.primary }}>💵 銀存審核</h2>
-      <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>門市在 App「營運工具 → 銀存回報」上繳現金（拍存款單，AI 核對金額）。指定「現金銀存專用本子」後，匯入那本的網銀明細會自動對帳：同金額、一對一就自動通過。</div>
+      <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>門市在 App「營運工具 → 銀存回報」上繳現金（拍存款單＋手動填存入金額）。指定「現金銀存專用本子」後，匯入那本的網銀明細會自動對帳：同金額、一對一就自動通過。</div>
       <div style={{ display: 'flex', gap: 4, borderBottom: `2px solid ${C.border}`, marginBottom: 14 }}>
         {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} style={{ padding: '8px 16px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 14, fontWeight: tab === k ? 700 : 400, color: tab === k ? C.primary : C.muted, borderBottom: tab === k ? `3px solid ${C.primary}` : '3px solid transparent', marginBottom: -2 }}>{l}</button>)}
       </div>
@@ -120,7 +120,7 @@ function ReviewModal({ id, onClose, onDone }) {
                 <b>單據照片</b>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{(d.photos || []).map((p) => <a key={p.url} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" style={{ maxWidth: 300, maxHeight: 360, borderRadius: 8, border: `1px solid ${C.border}` }} /></a>)}</div>
                 <div style={{ marginTop: 8, fontSize: 13 }}>
-                  <b>AI 讀到</b>：{d.ai_amount == null ? <span style={{ color: C.warn }}>看不清楚金額</span> : <>{money(d.ai_amount)} 元 {Number(d.ai_amount) === Number(d.expected) ? <span style={{ color: C.ok }}>✓ 跟應繳相同</span> : <span style={{ color: C.danger }}>✕ 差 {money(Number(d.ai_amount) - Number(d.expected))}</span>}</>}
+                  <b>{d.ai && d.ai.manual ? '門市填的金額' : 'AI 讀到'}</b>：{d.ai_amount == null ? <span style={{ color: C.warn }}>看不清楚金額</span> : <>{money(d.ai_amount)} 元 {Number(d.ai_amount) === Number(d.expected) ? <span style={{ color: C.ok }}>✓ 跟應繳相同</span> : <span style={{ color: C.danger }}>✕ 差 {money(Number(d.ai_amount) - Number(d.expected))}</span>}</>}
                   {(d.ai && d.ai.slips || []).map((s, i) => <div key={i} style={{ fontSize: 12, color: C.muted }}>第 {i + 1} 張：{s.kind || ''} {s.amount != null ? money(s.amount) : '?'}{s.date ? `・${s.date}` : ''}{s.account_tail ? `・帳號末 ${s.account_tail}` : ''}{s.depositor ? `・${s.depositor}` : ''}{s.note ? `（${s.note}）` : ''}</div>)}
                 </div>
                 {d.reason && <div style={{ marginTop: 8, padding: 8, background: '#fffbeb', borderRadius: 6, fontSize: 13 }}>門市說明：{d.reason}</div>}
