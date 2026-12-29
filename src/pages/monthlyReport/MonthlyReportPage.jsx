@@ -112,7 +112,7 @@ export default function MonthlyReportPage() {
                 {l.fee_ym && l.fee_ym !== ym && <span style={S.tag('#805ad5')}>{l.fee_ym} 帳</span>}
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <button style={S.lineBtn} title="點開看底層內容" onClick={(e) => { e.stopPropagation(); const k = 'd' + l.source + l.ref_id; setVOpen((o) => ({ ...o, [k]: !o[k] })); }}>
-                    {vOpen['d' + l.source + l.ref_id] ? '▾' : '▸'} {String(l.ref_title || '').replace(/^｜|｜$/g, '') || l.source_name}
+                    {vOpen['d' + l.source + l.ref_id] ? '▾' : '▸'} {l.title || l.source_name}
                   </button>
                   {l.subject_name && <span style={S.tag(l.subject_set ? '#2c7a7b' : '#a0aec0')} title={l.subject_set ? '會計科目' : '沒選過，暫用這格的預設科目'}>{l.subject_set ? '' : '預設・'}{l.subject_name}</span>}
                   {!closed && !l.subject_set && (l.source === 'bill' || String(l.source || '').startsWith('manual_')) && (

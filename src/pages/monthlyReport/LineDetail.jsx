@@ -5,7 +5,7 @@ import { ledgerApi } from '../../services/api';
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('zh-TW');
 const HINT = {
-  hr_salary: '這裡只有總額；每個人的薪資請到人資系統看。', lefthand_salary: '這裡只有總額，由左手薪資帶入。', erp_cost: '門市在 ERP 開的費用單，照片在「憑證」。',
+  erp_cost: '門市在 ERP 開的費用單，照片在「憑證」。',
   basic: '還沒有房租合約，金額來自門市基礎設定。', card_fee: 'ERP 收款金額 × 刷卡費率設定。',
 };
 
