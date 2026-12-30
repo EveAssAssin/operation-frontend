@@ -942,6 +942,7 @@ export const ledgerApi = {
   auditUnack: (id)        => api.delete(`/ledger/audit/ack/${id}`),
   auditExplain: (body)    => api.post('/ledger/audit/explain', body, { timeout: 120000 }),
   status:     (body)      => api.post('/ledger/report/status', body, { timeout: 240000 }),
+  returnItem: (body)      => api.post('/ledger/report/return-item', body),   // 總經理退回的項目逐項確認
   reviewerNote: (body)    => api.post('/ledger/report/reviewer-note', body),
   mapping:    ()          => api.get('/ledger/mapping'),
   mapSource:  (id, code)  => api.patch(`/ledger/mapping/source/${id}`, { ledger_code: code }),

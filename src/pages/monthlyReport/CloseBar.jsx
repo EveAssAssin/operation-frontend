@@ -3,6 +3,7 @@
 // 關帳後店長才在市場部「店長評核」看得到月報、寫心得
 import { useState } from 'react';
 import { ledgerApi } from '../../services/api';
+import { openReturn } from './ReturnBox';
 import HelpTip from '../../components/help/HelpTip';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -41,22 +42,22 @@ export default function CloseBar({ ym, store, status, report, onDone }) {
   };
 
   const btns = store
-    ? [status === 'draft' && ['submit', '✅ 月報確認完成'], status === 'review' && !(report && report.close_request_at) && ['request', '📮 發送關帳審核'], status === 'review' && ['return', '↩ 取消完成，退回修改'], boss && status !== 'closed' && ['close', '🔒 關帳'], boss && status === 'closed' && ['reopen', '重開']].filter(Boolean)
-    : [['submit', '✅ 全部月報確認完成'], ['request', '📮 發送關帳審核（已完成的門市）'], boss && ['close', '🔒 全部關帳'], boss && ['reopen', '全部重開']].filter(Boolean);
+    ? [status === 'draft' && !openReturn(report) && ['submit', '✅ 月報確認完成'], status === 'review' && !(report && report.close_request_at) && !openReturn(report) && ['request', '📮 發送關帳審核'], status === 'review' && ['return', '↩ 取消完成，退回修改'], boss && status === 'closed' && ['reopen', '重開']].filter(Boolean)
+    : [['submit', '✅ 全部月報確認完成'], ['request', '📮 發送關帳審核（已完成的門市）'], boss && ['close', `🔒 關閉 ${Number(ym.slice(5))} 月帳`], boss && ['reopen', '全部重開']].filter(Boolean);
   return (
     <div style={S.card} data-yaya="mr-close">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>🔒 月報完成與關帳</b>
-        <HelpTip title="月報完成與關帳" body={'流程：整理中 → 按「月報確認完成」→ 選「發送關帳審核」→ 總經理在諮詢頻道收到，看過按關帳。\n先不發送也可以，之後再按「📮 發送關帳審核」。\n按完成後發現有問題：總經理關帳前，按「↩ 取消完成，退回修改」就回到整理中；已送出的審核會一起收回，改好再重新按完成。總經理退回的話會回到整理中，原因在諮詢頻道。\n關帳會把整份數字存成快照凍結，之後帳本再變也不影響；關帳後店長（店長評核）和股東（App 投資管理）才看得到。\n只有最高管理者能關帳、重開；重開一定要寫原因。\n在全部門市一覽按，是一次處理所有門市；在單店月報按，只處理那一家。'} />
-        <span style={S.sub}>整理中 → 月報確認完成 → 發送關帳審核 → 總經理關帳（數字凍結、公開給店長與股東）</span>
+        <HelpTip title="月報完成與關帳" body={'流程：整理中 → 按「月報確認完成」→ 選「發送關帳審核」→ 總經理在諮詢頻道收到，逐家看過按確認，全部門市都確認後一次關掉整個月。\n先不發送也可以，之後再按「📮 發送關帳審核」。\n按完成後發現有問題：總經理關帳前，按「↩ 取消完成，退回修改」就回到整理中；已送出的審核會一起收回，改好再重新按完成。總經理退回的話會回到整理中，單店月報最上面會列出他勾的項目和備註：逐項改好按「已確認」，全部確認完由營運部主管按完成，總經理才能再審。\n關帳會把整份數字存成快照凍結，之後帳本再變也不影響；關帳後店長（店長評核）和股東（App 投資管理）才看得到。\n全部門市都確認前，每一家的帳都還能改；總經理確認過的如果數字又變，要他重新確認。\n只有最高管理者能關帳、重開；重開一定要寫原因。\n在全部門市一覽按，是一次處理所有門市；在單店月報按，只處理那一家。'} />
+        <span style={S.sub}>整理中 → 月報確認完成 → 發送關帳審核 → 總經理逐家確認 → 全部確認後一次關帳（數字凍結、公開給店長與股東）</span>
         {btns.map(([a, l]) => <button key={a} style={S.btn} disabled={busy} onClick={() => { setAsk({ action: a, label: l }); setMsg(''); }}>{l}</button>)}
       </div>
-      {store && status === 'review' && report && report.close_request_at && <div style={{ ...S.sub, marginTop: 6, color: '#b7791f' }}>📮 關帳審核已送出（{report.close_request_by}，{new Date(report.close_request_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}），等總經理關帳</div>}
+      {store && status === 'review' && report && report.close_request_at && <div style={{ ...S.sub, marginTop: 6, color: '#b7791f' }}>📮 關帳審核已送出（{report.close_request_by}，{new Date(report.close_request_at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })}）{report.approved_at ? `，總經理已確認，等全部門市確認後一起關帳` : '，等總經理確認'}</div>}
       {ask && ask.action === 'submit' && (
         <div style={S.mask} onClick={() => !busy && setAsk(null)}>
           <div style={S.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <b style={{ fontSize: 16 }}>{store ? '' : '全部門市'}{ym} 月報確認完成，要發送關帳審核嗎？</b>
-            <div style={{ ...S.sub, margin: '8px 0 14px' }}>發送後會到總經理的諮詢頻道，他看過按關帳，這份月報就會公開給有權限的人。</div>
+            <div style={{ ...S.sub, margin: '8px 0 14px' }}>發送後會到總經理的諮詢頻道，他逐家確認；全部門市都確認後一次關帳，才會公開給有權限的人。</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button style={{ ...S.btn, padding: '8px 14px', background: '#2b6cb0', color: '#fff' }} disabled={busy} onClick={() => go(true)}>{busy ? '處理中…' : '📮 發送關帳審核'}</button>
               <button style={{ ...S.btn, padding: '8px 14px' }} disabled={busy} onClick={() => go()}>只標完成，先不發送</button>
@@ -69,7 +70,7 @@ export default function CloseBar({ ym, store, status, report, onDone }) {
         <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <b>確定要「{ask.label}」{store ? '' : `${ym} 全部門市`}？</b>
           {needWhy(ask.action) && <input style={{ ...S.input, minWidth: 260 }} placeholder={ask.action === 'reopen' ? '重開原因（必填）' : '要改什麼（必填）'} value={reason} onChange={(e) => setReason(e.target.value)} />}
-          {ask.action === 'close' && <span style={S.sub}>關帳會存下現在的整份數字，之後帳本再變也不會改到這份。</span>}
+          {ask.action === 'close' && <span style={S.sub}>全部門市都要總經理確認過才關得掉。關帳會存下現在的整份數字，之後帳本再變也不會改到這份。</span>}
           <button style={{ ...S.btn, background: '#2b6cb0', color: '#fff' }} disabled={busy} onClick={() => go()}>{busy ? '處理中…' : '確定'}</button>
           <button style={S.link} onClick={() => setAsk(null)}>取消</button>
         </div>

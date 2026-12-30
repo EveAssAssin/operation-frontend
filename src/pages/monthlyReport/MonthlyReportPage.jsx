@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import AuditPanel from './AuditPanel';
 import CloseBar from './CloseBar';
+import ReturnBox, { openReturn } from './ReturnBox';
 import AccountsPanel from './AccountsPanel';
 import CardFeePanel from './CardFeePanel';
 import ImportPanel from './ImportPanel';
@@ -89,12 +90,13 @@ export default function MonthlyReportPage() {
 
   // ── 一列（科目）──
   const Row = ({ row }) => {
-    const isOpen = !!open[row.code];
+    const isOpen = !!open[row.code]; const back = ((openReturn(rep.report) || {}).items || []).find((x) => x.code === row.code);
     return (
       <>
-        <tr style={{ cursor: 'pointer', background: isOpen ? '#f7fafc' : undefined }} onClick={() => setOpen((o) => ({ ...o, [row.code]: !o[row.code] }))}>
+        <tr id={`mr-row-${row.code}`} style={{ cursor: 'pointer', background: back && !back.done ? '#fffaf0' : isOpen ? '#f7fafc' : undefined }} onClick={() => setOpen((o) => ({ ...o, [row.code]: !o[row.code] }))}>
           <td style={S.td}>
             {row.name}<HelpTip title={row.name} body={ROW_HELP[row.code] || DEFAULT_ROW_HELP(row)} size={15} />
+            {back && <span style={S.tag(back.done ? '#2f855a' : '#c05621')}>{back.done ? '退回項目，已確認' : '總經理退回'}</span>}
             {row.fee_months.length > 0 && <span style={S.tag('#805ad5')}>{row.fee_months.map((m) => `${Number(m.slice(5))}月帳`).join('、')}</span>}
             {row.adjust_count > 0 && <span style={S.tag('#c53030')}>含調帳 {row.adjust_count} 筆</span>}
             {rep.vouchers_visible && row.voucher_missing > 0 && <span style={S.tag('#dd6b20')}>缺憑證 {row.voucher_missing}</span>}
@@ -173,7 +175,7 @@ export default function MonthlyReportPage() {
         <select data-yaya="mr-month" value={ym} onChange={(e) => setYm(e.target.value)} style={S.input}>{months().map((m) => <option key={m} value={m}>{m}</option>)}</select>
         {store && <button style={S.btn} onClick={() => setStore('')}>‹ 全部門市</button>}
         {store && <a style={{ fontSize: 13, color: '#3182ce' }} href={`/store-profile?store=${store}&ym=${ym}`}>🏪 門市基礎設定（合約、付款狀態）</a>}
-        {store && rep && <span style={{ fontWeight: 600 }}>{rep.store_name || store}　<span style={S.tag(closed ? '#2f855a' : '#718096')}>{closed ? '已關帳' : rep.status === 'review' ? (rep.report && rep.report.close_request_at ? '已送關帳審核' : '月報完成・未送審') : '整理中'}</span></span>}
+        {store && rep && <span style={{ fontWeight: 600 }}>{rep.store_name || store}　<span style={S.tag(closed ? '#2f855a' : '#718096')}>{closed ? '已關帳' : rep.status === 'review' ? (rep.report && rep.report.approved_at ? '總經理已確認' : rep.report && rep.report.close_request_at ? '已送關帳審核' : '月報完成・未送審') : openReturn(rep.report) ? '總經理退回' : '整理中'}</span></span>}
         <button style={S.btn} onClick={() => (store ? loadReport() : loadOverview())} disabled={loading}>{loading ? '讀取中…' : '重新整理'}</button>
         <button style={S.btn} onClick={() => (store ? tourStore.start() : tourAll.start())}>📖 使用說明</button>
       </div>
@@ -198,7 +200,7 @@ export default function MonthlyReportPage() {
             <tbody>
               {ov.stores.map((s) => (
                 <tr key={s.store}>
-                  <td style={S.td}>{s.store_name}<div style={S.sub}>{s.store}　<span style={S.tag(s.status === 'closed' ? '#2f855a' : s.status === 'review' ? '#b7791f' : '#a0aec0')}>{s.status === 'closed' ? '已關帳' : s.status === 'review' ? (s.requested ? '已送關帳審核' : '月報完成・未送審') : '整理中'}</span></div></td>
+                  <td style={S.td}>{s.store_name}<div style={S.sub}>{s.store}　<span style={S.tag(s.status === 'closed' ? '#2f855a' : s.returned ? '#c05621' : s.status === 'review' ? '#b7791f' : '#a0aec0')}>{s.status === 'closed' ? '已關帳' : s.returned ? '總經理退回，待確認' : s.status === 'review' ? (s.approved ? '總經理已確認' : s.requested ? '已送關帳審核' : '月報完成・未送審') : '整理中'}</span></div></td>
                   <td style={{ ...S.td, ...S.num }}>{fmt(s.sales_total)}</td>
                   <td style={{ ...S.td, ...S.num }}>{fmt(s.receipt_total)}</td>
                   <td style={{ ...S.td, ...S.num }}>{fmt(s.glasses_sales)}</td>
@@ -236,6 +238,7 @@ export default function MonthlyReportPage() {
         <>
           {rep.warnings.length > 0 && <div style={S.warn}>{rep.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
 
+          <ReturnBox ym={ym} store={store} rep={rep} onDone={loadReport} onOpen={(code) => { setOpen((o) => ({ ...o, [code]: true })); const el = document.getElementById(`mr-row-${code}`) || document.querySelector('[data-yaya="mr-revenue"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />
           <CloseBar ym={ym} store={store} status={rep.status} report={rep.report} onDone={loadReport} />
           {rep.vouchers_visible && rep.voucher_stats && rep.voucher_stats.total > 0 && (
             <div style={{ ...S.sub, margin: '-6px 0 10px' }}>📎 原始憑證：{rep.voucher_stats.total - rep.voucher_stats.missing}／{rep.voucher_stats.total} 筆有附{rep.voucher_stats.missing > 0 ? `，${rep.voucher_stats.missing} 筆缺（點開有「缺憑證」的格子補傳）` : ''}（只有營運部與超級管理員看得到）</div>
