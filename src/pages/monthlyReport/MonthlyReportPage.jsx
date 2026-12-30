@@ -199,7 +199,7 @@ export default function MonthlyReportPage() {
       {tourAll.overlay}{tourStore.overlay}
       {err && <div style={S.err}>{err}</div>}
 
-      {!store && <CloseBar ym={ym} onDone={loadOverview} />}
+      {!store && <CloseBar ym={ym} onDone={loadOverview} names={Object.fromEntries(((ov && ov.stores) || []).map((s) => [s.store, s.store_name]))} />}
       {!store && <CardFeePanel ym={ym} />}
       {!store && <ImportPanel onDone={loadOverview} />}
       {!store && <ScanBillPanel onDone={loadOverview} />}
@@ -257,7 +257,7 @@ export default function MonthlyReportPage() {
           {rep.warnings.length > 0 && <div style={S.warn}>{rep.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
 
           <ReturnBox ym={ym} store={store} rep={rep} onDone={loadReport} onOpen={(code) => { setOpen((o) => ({ ...o, [code]: true })); const el = document.getElementById(`mr-row-${code}`) || document.querySelector('[data-yaya="mr-revenue"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />
-          <CloseBar ym={ym} store={store} status={rep.status} report={rep.report} onDone={loadReport} />
+          <CloseBar ym={ym} store={store} status={rep.status} report={rep.report} blockers={rep.blockers} onDone={loadReport} />
           {rep.vouchers_visible && rep.voucher_stats && rep.voucher_stats.total > 0 && (
             <div style={{ ...S.sub, margin: '-6px 0 10px' }}>📎 原始憑證：{rep.voucher_stats.total - rep.voucher_stats.missing}／{rep.voucher_stats.total} 筆有附{rep.voucher_stats.missing > 0 ? `，${rep.voucher_stats.missing} 筆缺（紅底的格子點開補傳）` : ''}（只有營運部與超級管理員看得到）</div>
           )}
