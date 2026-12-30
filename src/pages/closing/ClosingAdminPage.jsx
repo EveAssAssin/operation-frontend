@@ -22,10 +22,11 @@ const unwrap = (r) => { const o = r && r.data && r.data.success !== undefined ? 
 
 export default function ClosingAdminPage() {
   const [tab, setTab] = useState('list');
-  const [ym, setYm] = useState(shiftYm(tpeYm(), -1));
+  const qs = new URLSearchParams(window.location.search);   // 門市月報「去核對」帶 ?store=&ym= 直接打開那一家
+  const [ym, setYm] = useState(/^\d{4}-\d{2}$/.test(qs.get('ym') || '') ? qs.get('ym') : shiftYm(tpeYm(), -1));
   const [ov, setOv] = useState(null);
   const [err, setErr] = useState('');
-  const [open, setOpen] = useState(null);   // { id } | { store }
+  const [open, setOpen] = useState(qs.get('store') ? { store: qs.get('store'), jump: true } : null);   // { id } | { store }
   const load = useCallback(() => { setErr(''); closingApi.overview(ym).then(unwrap).then(setOv).catch((e) => setErr(e.message)); }, [ym]);
   useEffect(() => { load(); }, [load]);
   return (
@@ -77,6 +78,7 @@ function Detail({ open, ym, onBack }) {
   const [busy, setBusy] = useState('');
   const load = useCallback((refresh) => { setErr(''); const p = open.id ? closingApi.submission(open.id, refresh) : closingApi.byStore(open.store, ym); return p.then(unwrap).then(setD).catch((e) => setErr(e.message)); }, [open, ym]);
   useEffect(() => { load(); }, [load]);
+  const ready = !!d; useEffect(() => { if (ready && open.jump) { const el = document.getElementById('closing-expenses'); if (el) el.scrollIntoView(); } }, [ready, open.jump]);
   if (err) return <div style={{ ...S.card, color: '#c53030' }}>⚠️ {err} <button style={S.btn} onClick={onBack}>回列表</button></div>;
   if (!d) return <div style={S.card}>載入中…</div>;
   const sub = d.submission; const st = ST[sub.status] || ST.none;
@@ -184,7 +186,7 @@ function Detail({ open, ym, onBack }) {
         ))}
       </div>
 
-      <div style={S.card}>
+      <div style={S.card} id="closing-expenses">
         <div style={{ ...S.cardTitle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <span>門市支出憑證（ERP 費用單 {ex.count} 筆、NT$ {fmt(ex.total)}）</span>
           <span style={{ fontSize: 12, color: '#718096' }}>通過 {ex.approved} 筆 NT$ {fmt(ex.approved_total)}　退回 {ex.rejected}　<button style={{ ...S.btn, padding: '2px 8px', fontSize: 12 }} onClick={() => load(true)}>從 ERP 重抓</button></span>
@@ -194,7 +196,7 @@ function Detail({ open, ym, onBack }) {
         {ex.rows.map((r) => {
           const rc = r.receipt; const stt = rc ? rc.status : 'none';
           return (
-            <div key={r.pay_id} style={{ borderTop: '1px solid #edf2f7', padding: '8px 0', display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div key={r.pay_id} style={{ borderTop: '1px solid #edf2f7', padding: '8px 6px', background: stt === 'approved' ? undefined : '#ffe3e3', display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 220 }}>
                 <b>NT$ {fmt(r.amount)}</b> <span style={{ fontSize: 12, color: '#718096' }}>{d10(r.date)}{r.emp_name ? `・${r.emp_name}` : ''}{r.category ? `・${r.category}` : ''}</span>
                 <div style={{ fontSize: 13 }}>{r.remark || <span style={{ color: '#a0aec0' }}>（無備註）</span>}</div>

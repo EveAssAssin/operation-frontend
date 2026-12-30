@@ -30,6 +30,18 @@ function months(n = 18) {
   return out;
 }
 const prevMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const RED = '#ffe3e3';   // 缺憑證、還沒核對的底色（2026-12-30 營運部：要一眼看到缺哪一筆）
+/** 還沒核對、沒算進月報的費用單 */
+function PendingCosts({ rep, store, ym }) {
+  return <div style={{ background: RED, border: '1px solid #fc8181', borderRadius: 6, padding: '8px 12px', marginBottom: 12, fontSize: 14 }}>
+    <b style={{ color: '#9b2c2c' }}>{rep.pending_costs.length} 筆費用單憑證還沒核對，沒算進「分店支出雜項」</b>
+    {rep.pending_costs.map((x) => <div key={x.id} style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid #feb2b2', padding: '6px 0', flexWrap: 'wrap' }}>
+      <span style={{ flex: '1 1 220px', minWidth: 0 }}>{x.date}　{x.remark || '（沒寫說明）'}<span style={S.tag('#c53030')}>{x.status === 'rejected' ? `憑證不通過${x.note ? `：${x.note}` : ''}` : x.photos.length ? '有照片，還沒核對' : '門市沒拍憑證'}</span></span>
+      {x.photos.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`憑證照片 ${i + 1}`} style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 4 }} /></a>)}
+      <b style={S.num}>{fmt(x.amount)}</b></div>)}
+    <a style={{ ...S.primary, display: 'inline-block', marginTop: 6, padding: '8px 14px', background: '#c53030', textDecoration: 'none' }} href={`/closing?store=${store}&ym=${ym}`}>去核對這幾筆</a>
+  </div>;
+}
 const errMsg = (e) => (e && (e.message || e.error)) || '發生錯誤';
 
 export default function MonthlyReportPage() {
@@ -91,15 +103,17 @@ export default function MonthlyReportPage() {
   // ── 一列（科目）──
   const Row = ({ row }) => {
     const isOpen = !!open[row.code]; const back = ((openReturn(rep.report) || {}).items || []).find((x) => x.code === row.code);
+    const wait = row.code === 'store_misc' ? (rep.pending_costs || []).length : 0; const red = wait > 0 || (rep.vouchers_visible && row.voucher_missing > 0);
     return (
       <>
-        <tr id={`mr-row-${row.code}`} style={{ cursor: 'pointer', background: back && !back.done ? '#fffaf0' : isOpen ? '#f7fafc' : undefined }} onClick={() => setOpen((o) => ({ ...o, [row.code]: !o[row.code] }))}>
+        <tr id={`mr-row-${row.code}`} style={{ cursor: 'pointer', background: red ? RED : back && !back.done ? '#fffaf0' : isOpen ? '#f7fafc' : undefined }} onClick={() => setOpen((o) => ({ ...o, [row.code]: !o[row.code] }))}>
           <td style={S.td}>
             {row.name}<HelpTip title={row.name} body={ROW_HELP[row.code] || DEFAULT_ROW_HELP(row)} size={15} />
             {back && <span style={S.tag(back.done ? '#2f855a' : '#c05621')}>{back.done ? '退回項目，已確認' : '總經理退回'}</span>}
             {row.fee_months.length > 0 && <span style={S.tag('#805ad5')}>{row.fee_months.map((m) => `${Number(m.slice(5))}月帳`).join('、')}</span>}
             {row.adjust_count > 0 && <span style={S.tag('#c53030')}>含調帳 {row.adjust_count} 筆</span>}
-            {rep.vouchers_visible && row.voucher_missing > 0 && <span style={S.tag('#dd6b20')}>缺憑證 {row.voucher_missing}</span>}
+            {rep.vouchers_visible && row.voucher_missing > 0 && <span style={S.tag('#c53030')}>缺憑證 {row.voucher_missing}</span>}
+            {wait > 0 && <span style={S.tag('#c53030')}>還沒核對 {wait}，沒算進來</span>}
             {row.vendors.length > 0 && <div style={S.sub}>{row.vendors.map((v) => `${v.vendor} ${fmt(v.amount)}`).join('　')}</div>}
           </td>
           <td style={{ ...S.td, ...S.num }}>{row.has_data ? fmt(row.amount) : <span style={{ color: '#a0aec0' }}>—</span>}</td>
@@ -107,9 +121,10 @@ export default function MonthlyReportPage() {
         </tr>
         {isOpen && (
           <tr><td colSpan={3} style={{ ...S.td, background: '#f7fafc' }}>
+            {wait > 0 && <PendingCosts rep={rep} store={store} ym={ym} />}
             {(row.lines || []).length === 0 && <div style={S.sub}>這個月沒有任何一筆。</div>}
             {(row.lines || []).map((l) => (
-              <div key={l.source + l.ref_id} style={S.line}>
+              <div key={l.source + l.ref_id} style={rep.vouchers_visible && (l.voucher_ref || l.source === 'erp_cost') && Number(l.amount) && !(l.vouchers || []).length ? { ...S.line, background: RED, borderRadius: 4, padding: '3px 6px' } : S.line}>
                 <span style={S.tag(SRC_COLOR[l.source_name] || '#718096')}>{l.source_name}</span>
                 {l.fee_ym && l.fee_ym !== ym && <span style={S.tag('#805ad5')}>{l.fee_ym} 帳</span>}
                 <span style={{ flex: 1, minWidth: 0 }}>
@@ -123,7 +138,7 @@ export default function MonthlyReportPage() {
                   )}
                   {l.source === 'erp_cost' && l.receipt_status && l.receipt_status !== 'none' && <span style={S.tag(l.receipt_status === 'approved' ? '#2f855a' : l.receipt_status === 'rejected' ? '#c53030' : '#d69e2e')}>{l.receipt_status === 'approved' ? `憑證通過${l.receipt_reviewed_by ? '・' + l.receipt_reviewed_by : ''}` : l.receipt_status === 'rejected' ? '憑證退回' : '憑證待核'}</span>}
                   {rep.vouchers_visible && (l.voucher_ref || (l.vouchers || []).length > 0) && (
-                    <button style={{ ...S.linkBtn, marginLeft: 6, color: (l.vouchers || []).length ? '#2b6cb0' : '#dd6b20' }}
+                    <button style={{ ...S.linkBtn, marginLeft: 6, color: (l.vouchers || []).length ? '#2b6cb0' : '#c53030' }}
                       onClick={(e) => { e.stopPropagation(); const k = l.source + l.ref_id; setVOpen((o) => ({ ...o, [k]: !o[k] })); }}>
                       {(l.vouchers || []).length ? `📎 憑證 ${l.vouchers.length}` : '📎 缺憑證'}
                     </button>
@@ -236,12 +251,13 @@ export default function MonthlyReportPage() {
       {/* ── 單店月報 ── */}
       {store && rep && (
         <>
+          {(rep.pending_costs || []).length > 0 && <PendingCosts rep={rep} store={store} ym={ym} />}
           {rep.warnings.length > 0 && <div style={S.warn}>{rep.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
 
           <ReturnBox ym={ym} store={store} rep={rep} onDone={loadReport} onOpen={(code) => { setOpen((o) => ({ ...o, [code]: true })); const el = document.getElementById(`mr-row-${code}`) || document.querySelector('[data-yaya="mr-revenue"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />
           <CloseBar ym={ym} store={store} status={rep.status} report={rep.report} onDone={loadReport} />
           {rep.vouchers_visible && rep.voucher_stats && rep.voucher_stats.total > 0 && (
-            <div style={{ ...S.sub, margin: '-6px 0 10px' }}>📎 原始憑證：{rep.voucher_stats.total - rep.voucher_stats.missing}／{rep.voucher_stats.total} 筆有附{rep.voucher_stats.missing > 0 ? `，${rep.voucher_stats.missing} 筆缺（點開有「缺憑證」的格子補傳）` : ''}（只有營運部與超級管理員看得到）</div>
+            <div style={{ ...S.sub, margin: '-6px 0 10px' }}>📎 原始憑證：{rep.voucher_stats.total - rep.voucher_stats.missing}／{rep.voucher_stats.total} 筆有附{rep.voucher_stats.missing > 0 ? `，${rep.voucher_stats.missing} 筆缺（紅底的格子點開補傳）` : ''}（只有營運部與超級管理員看得到）</div>
           )}
           {rep.frozen && <div style={S.warn}>🔒 已關帳：下面是關帳當下的數字（{String(rep.snapshot_at || '').slice(0, 16).replace('T', ' ')}）。之後帳本再變也不會改到這份；要改請先重開。</div>}
           <AuditPanel ym={ym} store={store} canEdit={!closed} />
