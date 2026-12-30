@@ -8,6 +8,7 @@ import HelpTip from '../../components/help/HelpTip';
 import { useCoachMarks } from '../../components/help/CoachMarks';
 
 const money = (n) => 'NT$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+const CUR = { CNY: '人民幣', MYR: '馬幣', USD: '美金' };
 const twToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
 const btn = { border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: 13, cursor: 'pointer', fontWeight: 600 };
 const primary = { ...btn, background: '#50422d', color: '#fff' };
@@ -24,7 +25,7 @@ const HELP = {
   schedule: '請款「通過」、門市分配調好後，選哪一天出款、用公司哪個銀行帳戶付。\n到那天系統 10:00 會 LINE 提醒（跟支票同一批通知對象），並列在「帳單管理 → 💸 廠商出款」。\n分配合計跟請款金額不一樣不能排，先把分配調好。要改日期直接重設；按「取消排程」就回到沒排的狀態。',
   today: '列出出款日是這一天的，以及之前排了但還沒按「已出款」的（標「逾期」）。\n依出款銀行分組，一個帳戶匯出一個元大檔。',
   payee: '廠商收款帳號從哪裡來：①請款上指定的帳號 ②外部系統（市場部工務師等）帶來的帳號 ③廠商自己在廠商入口「我的資料」設的預設帳號。\n都沒有或格式不對（總行不是 3 碼、沒戶名）的不會放進匯出檔，請先到「廠商帳號管理」幫廠商補，或請廠商自己在廠商入口設定。',
-  export: '下載元大網銀「整批付款」Excel（V20130123 版，跟以前範本一樣），到元大企業網銀上傳。\n付款日期＝這一天；逾期的也一起用這天付。匯出不會改狀態，可以重匯。',
+  export: '下載元大網銀「整批付款」Excel（V20130123 版，跟以前範本一樣），到元大企業網銀上傳。\n付款日期＝這一天；逾期的也一起用這天付。先勾選要付的再匯出；已經匯出過的會標「已匯出」，再匯一次會先問，避免重複付款。\n外幣的不會放進檔案，請照畫面上的帳號另外匯。',
   paid: '銀行確認付款成功後，勾選那幾筆按「已出款」。\n這一步等於「標記已撥款」：會依門市分配自動產生帳單、進門市月報（列入哪個月看付款日與每月截止日）。',
   banks: '公司付款用的銀行帳戶。目前匯出格式只有元大。\n只有會計、主管能新增或修改；停用的帳戶不能再被選，但舊的排程照樣顯示。',
 };
@@ -32,7 +33,7 @@ const HELP = {
 const TOUR = [
   { sel: '[data-tour="po-date"]', title: '選日期', body: '預設今天。今天以前排了但還沒出款的也會列出來（標逾期）。' },
   { sel: '[data-tour="po-groups"]', title: '依出款銀行分組', body: '每個公司帳戶一組，各自匯出一個元大檔。' },
-  { sel: '[data-tour="po-export"]', title: '匯出元大 Excel', body: '下載後到元大企業網銀「整批付款」上傳。收款帳號有問題的不會放進檔案，表格裡會標紅。' },
+  { sel: '[data-tour="po-export"]', title: '匯出元大 Excel', body: '勾選今天要付的再按。下載後到元大企業網銀「整批付款」上傳。收款帳號有問題的不會放進檔案，表格裡會標紅。' },
   { sel: '[data-tour="po-paid"]', title: '銀行付完按已出款', body: '勾選付成功的那幾筆 → 已出款。系統會照門市分配產生帳單、進門市月報。' },
   { sel: '[data-tour="po-unscheduled"]', title: '還沒排出款日的', body: '已通過但還沒選出款日的請款，點「排程」打開請款詳情設定日期與銀行。' },
   { sel: '[data-tour="po-banks"]', title: '公司出款帳戶', body: '設定公司付款用的帳戶（目前元大）。' },
@@ -166,15 +167,21 @@ export default function VendorPayoutPanel({ onOpenRequest, canManageBanks }) {
   }, [date]);
   useEffect(() => { load(); }, [load]);
 
+  const inGroup = (g) => (day?.items || []).filter(it => (it.bank_id || null) === (g.bank_id || null));
+  const canExport = (it) => !it.fx && it.payee && !it.payee.problem && !(it.intermediary && it.intermediary.problem);
   async function doExport(g) {
+    const picked = inGroup(g).filter(it => sel[it.id] && canExport(it));
+    if (!picked.length) return;
+    const again = picked.filter(it => it.exported_at).length;
+    if (again && !window.confirm(`勾選的有 ${again} 筆已經匯出過，再上傳一次會重複付款。確定要再匯出？`)) return;
     setBusy(true); setMsg('');
     try {
-      const blob = await vendorPaymentApi.exportPayout({ date, bank_id: g.bank_id });
+      const blob = await vendorPaymentApi.exportPayout({ date, bank_id: g.bank_id, request_ids: picked.map(it => it.id) });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = `廠商出款_${date.replace(/-/g, '')}_${g.bank_label}.xlsx`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      setMsg(`已下載 ${g.bank_label} 的元大檔` + (g.missing_payee ? `（${g.missing_payee} 筆收款帳號有問題沒放進去）` : ''));
+      setMsg(`已下載 ${g.bank_label} 的元大檔，${picked.length} 筆 ${money(picked.reduce((s, it) => s + it.amount + (it.intermediary ? it.intermediary.amount : 0), 0))}`);
       load();
     } catch (e) { setMsg('⚠ ' + (await errText(e))); }
     finally { setBusy(false); }
@@ -216,27 +223,28 @@ export default function VendorPayoutPanel({ onOpenRequest, canManageBanks }) {
         ) : (
           <>
             <div style={{ marginBottom: 8 }}>共 <b>{day.total}</b> 筆 <b>{money(day.amount)}</b>{day.overdue_count ? <span style={{ color: '#c53030' }}>，其中 {day.overdue_count} 筆逾期（之前排了還沒出）</span> : null}</div>
-            {day.groups.map(g => (
+            {day.groups.map(g => { const rows = inGroup(g); const n = rows.filter(it => sel[it.id] && canExport(it)).length; return (
               <div key={g.bank_id || 'none'} style={{ borderTop: '1px solid #edf2f7', paddingTop: 8, marginTop: 8 }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                   <b>🏦 {g.bank_label}</b><span>{g.count} 筆 {money(g.amount)}</span>
                   {g.exported > 0 && <span style={{ fontSize: 12, color: '#718096' }}>已匯出過 {g.exported} 筆</span>}
-                  {g.bank_id && <span data-tour="po-export"><button style={primary} disabled={busy} onClick={() => doExport(g)}>📥 匯出元大 Excel</button><HelpTip title="匯出元大 Excel" body={HELP.export} /></span>}
+                  {g.bank_id && <span data-tour="po-export"><button style={primary} disabled={busy || !n} onClick={() => doExport(g)}>📥 匯出元大 Excel{n ? `（勾選 ${n} 筆）` : '（請先勾選）'}</button><HelpTip title="匯出元大 Excel" body={HELP.export} /></span>}
                 </div>
                 <table style={{ width: '100%', fontSize: 13, marginTop: 6, borderCollapse: 'collapse' }}>
                   <thead><tr style={{ color: '#718096', textAlign: 'left' }}>
-                    <th style={{ width: 28 }}></th><th>出款日</th><th>請款單</th><th>廠商</th><th style={{ textAlign: 'right' }}>金額</th>
+                    <th style={{ width: 28 }}><input type="checkbox" aria-label="全選" checked={rows.every(it => sel[it.id])} onChange={e => setSel({ ...sel, ...Object.fromEntries(rows.map(it => [it.id, e.target.checked])) })} /></th><th>出款日</th><th>請款單</th><th>廠商</th><th style={{ textAlign: 'right' }}>金額</th>
                     <th>收款帳號<HelpTip title="廠商收款帳號" body={HELP.payee} size={14} /></th>
                   </tr></thead>
                   <tbody>
-                    {items.filter(it => (it.bank_id || null) === (g.bank_id || null)).map(it => (
+                    {rows.map(it => (
                       <tr key={it.id} style={{ borderTop: '1px solid #f7fafc', background: it.overdue ? '#fff5f5' : undefined }}>
                         <td><input type="checkbox" checked={!!sel[it.id]} onChange={e => setSel({ ...sel, [it.id]: e.target.checked })} /></td>
                         <td>{it.payout_date}{it.overdue && <span style={{ color: '#c53030', fontSize: 11, marginLeft: 4 }}>逾期</span>}</td>
-                        <td><button type="button" style={{ background: 'none', border: 'none', color: '#3182ce', cursor: 'pointer', padding: 0 }} onClick={() => onOpenRequest && onOpenRequest(it.id)}>{it.request_no}</button> {it.title}</td>
+                        <td><button type="button" style={{ background: 'none', border: 'none', color: '#3182ce', cursor: 'pointer', padding: 0 }} onClick={() => onOpenRequest && onOpenRequest(it.id)}>{it.request_no}</button> {it.title}{it.exported_at && <span style={{ fontSize: 11, color: '#2d6a4f', marginLeft: 4 }}>已匯出</span>}{it.flow_note && <div style={{ fontSize: 12, color: '#4a5568' }}>{it.flow_note}</div>}</td>
                         <td>{it.vendor}</td>
-                        <td style={{ textAlign: 'right' }}>{money(it.amount)}</td>
-                        <td>{!it.payee ? <span style={{ color: '#c53030' }}>⚠ 廠商沒有收款帳號</span>
+                        <td style={{ textAlign: 'right' }}>{it.fx && <div style={{ fontWeight: 600 }}>{CUR[it.fx.cur] || it.fx.cur} {Number(it.fx.amount).toLocaleString('en-US')}</div>}{it.fx ? '約 ' : ''}{money(it.amount)}</td>
+                        <td>{it.fx && it.payee ? <span>{it.payee.account_name}・{it.payee.bank_name}・{it.payee.account_no}<div style={{ fontSize: 12, color: '#9c4221' }}>外幣要另外匯，不放進元大檔</div></span>
+                          : !it.payee ? <span style={{ color: '#c53030' }}>⚠ 廠商沒有收款帳號</span>
                           : it.payee.problem ? <span style={{ color: '#c53030' }}>⚠ {it.payee.problem}</span>
                           : <span>{it.payee.account_name}・{it.payee.bank_code}{it.payee.branch_code ? '-' + it.payee.branch_code : ''}・尾 {it.payee.account_no_tail}</span>}
                           {it.intermediary && <div style={{ fontSize: 12, color: it.intermediary.problem ? '#c53030' : '#2b6cb0' }}>＋中間商 {it.intermediary.name || ''} {money(it.intermediary.amount)}{it.intermediary.problem ? `（⚠ ${it.intermediary.problem}，這張先不會匯出）` : '（一起匯出）'}</div>}</td>
@@ -245,7 +253,7 @@ export default function VendorPayoutPanel({ onOpenRequest, canManageBanks }) {
                   </tbody>
                 </table>
               </div>
-            ))}
+            ); })}
             <div style={{ marginTop: 10 }} data-tour="po-paid">
               <button style={{ ...primary, background: '#2c7a7b' }} disabled={busy || !Object.values(sel).some(Boolean)} onClick={doPaid}>✅ 已出款（勾選的）</button>
               <HelpTip title="已出款" body={HELP.paid} />
