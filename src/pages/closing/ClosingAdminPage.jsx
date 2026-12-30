@@ -196,7 +196,7 @@ function Detail({ open, ym, onBack }) {
         {ex.rows.map((r) => {
           const rc = r.receipt; const stt = rc ? rc.status : 'none';
           return (
-            <div key={r.pay_id} style={{ borderTop: '1px solid #edf2f7', padding: '8px 6px', background: stt === 'approved' ? undefined : '#ffe3e3', display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div key={r.pay_id} style={{ borderTop: '1px solid #edf2f7', padding: '8px 6px', background: ['approved', 'rejected'].includes(stt) ? undefined : '#ffe3e3', display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 220 }}>
                 <b>NT$ {fmt(r.amount)}</b> <span style={{ fontSize: 12, color: '#718096' }}>{d10(r.date)}{r.emp_name ? `・${r.emp_name}` : ''}{r.category ? `・${r.category}` : ''}</span>
                 <div style={{ fontSize: 13 }}>{r.remark || <span style={{ color: '#a0aec0' }}>（無備註）</span>}</div>

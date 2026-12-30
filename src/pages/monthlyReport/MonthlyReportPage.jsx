@@ -32,11 +32,12 @@ function months(n = 18) {
 const prevMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const RED = '#ffe3e3';   // 缺憑證、還沒核對的底色（2026-12-30 營運部：要一眼看到缺哪一筆）
 /** 還沒核對、沒算進月報的費用單 */
+const waitingOf = (rep) => (rep.pending_costs || []).filter((x) => x.status !== 'rejected');   // 會計按不通過的已經有結論，不標紅
 function PendingCosts({ rep, store, ym }) {
   return <div style={{ background: RED, border: '1px solid #fc8181', borderRadius: 6, padding: '8px 12px', marginBottom: 12, fontSize: 14 }}>
-    <b style={{ color: '#9b2c2c' }}>{rep.pending_costs.length} 筆費用單憑證還沒核對，沒算進「分店支出雜項」</b>
-    {rep.pending_costs.map((x) => <div key={x.id} style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid #feb2b2', padding: '6px 0', flexWrap: 'wrap' }}>
-      <span style={{ flex: '1 1 220px', minWidth: 0 }}>{x.date}　{x.remark || '（沒寫說明）'}<span style={S.tag('#c53030')}>{x.status === 'rejected' ? `憑證不通過${x.note ? `：${x.note}` : ''}` : x.photos.length ? '有照片，還沒核對' : '門市沒拍憑證'}</span></span>
+    <b style={{ color: '#9b2c2c' }}>{waitingOf(rep).length} 筆費用單憑證還沒核對，沒算進「分店支出雜項」</b>
+    {waitingOf(rep).map((x) => <div key={x.id} style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid #feb2b2', padding: '6px 0', flexWrap: 'wrap' }}>
+      <span style={{ flex: '1 1 220px', minWidth: 0 }}>{x.date}　{x.remark || '（沒寫說明）'}<span style={S.tag('#c53030')}>{x.photos.length ? '有照片，還沒核對' : '門市沒拍憑證'}</span></span>
       {x.photos.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`憑證照片 ${i + 1}`} style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 4 }} /></a>)}
       <b style={S.num}>{fmt(x.amount)}</b></div>)}
     <a style={{ ...S.primary, display: 'inline-block', marginTop: 6, padding: '8px 14px', background: '#c53030', textDecoration: 'none' }} href={`/closing?store=${store}&ym=${ym}`}>去核對這幾筆</a>
@@ -103,7 +104,7 @@ export default function MonthlyReportPage() {
   // ── 一列（科目）──
   const Row = ({ row }) => {
     const isOpen = !!open[row.code]; const back = ((openReturn(rep.report) || {}).items || []).find((x) => x.code === row.code);
-    const wait = row.code === 'store_misc' ? (rep.pending_costs || []).length : 0; const red = wait > 0 || (rep.vouchers_visible && row.voucher_missing > 0);
+    const wait = row.code === 'store_misc' ? waitingOf(rep).length : 0; const red = wait > 0 || (rep.vouchers_visible && row.voucher_missing > 0);
     return (
       <>
         <tr id={`mr-row-${row.code}`} style={{ cursor: 'pointer', background: red ? RED : back && !back.done ? '#fffaf0' : isOpen ? '#f7fafc' : undefined }} onClick={() => setOpen((o) => ({ ...o, [row.code]: !o[row.code] }))}>
@@ -122,6 +123,7 @@ export default function MonthlyReportPage() {
         {isOpen && (
           <tr><td colSpan={3} style={{ ...S.td, background: '#f7fafc' }}>
             {wait > 0 && <PendingCosts rep={rep} store={store} ym={ym} />}
+            {row.code === 'store_misc' && (rep.pending_costs || []).filter((x) => x.status === 'rejected').map((x) => <div key={x.id} style={{ ...S.line, color: '#718096' }}><span style={S.tag('#718096')}>會計不通過，不計入</span><span style={{ flex: 1, minWidth: 0 }}>{x.date}　{x.remark || '（沒寫說明）'}{x.note ? `（${x.note}）` : ''}</span><span style={{ ...S.num, textDecoration: 'line-through' }}>{fmt(x.amount)}</span></div>)}
             {(row.lines || []).length === 0 && <div style={S.sub}>這個月沒有任何一筆。</div>}
             {(row.lines || []).map((l) => (
               <div key={l.source + l.ref_id} style={rep.vouchers_visible && (l.voucher_ref || l.source === 'erp_cost') && Number(l.amount) && !(l.vouchers || []).length ? { ...S.line, background: RED, borderRadius: 4, padding: '3px 6px' } : S.line}>
@@ -251,7 +253,7 @@ export default function MonthlyReportPage() {
       {/* ── 單店月報 ── */}
       {store && rep && (
         <>
-          {(rep.pending_costs || []).length > 0 && <PendingCosts rep={rep} store={store} ym={ym} />}
+          {waitingOf(rep).length > 0 && <PendingCosts rep={rep} store={store} ym={ym} />}
           {rep.warnings.length > 0 && <div style={S.warn}>{rep.warnings.map((w, i) => <div key={i}>⚠ {w}</div>)}</div>}
 
           <ReturnBox ym={ym} store={store} rep={rep} onDone={loadReport} onOpen={(code) => { setOpen((o) => ({ ...o, [code]: true })); const el = document.getElementById(`mr-row-${code}`) || document.querySelector('[data-yaya="mr-revenue"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />
