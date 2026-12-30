@@ -8,7 +8,6 @@ import HelpTip from '../../components/help/HelpTip';
 import { useCoachMarks } from '../../components/help/CoachMarks';
 
 const money = (n) => 'NT$' + Math.round(Number(n) || 0).toLocaleString('en-US');
-const CUR = { CNY: '人民幣', MYR: '馬幣', USD: '美金' };
 const twToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
 const btn = { border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: 13, cursor: 'pointer', fontWeight: 600 };
 const primary = { ...btn, background: '#50422d', color: '#fff' };
@@ -25,7 +24,7 @@ const HELP = {
   schedule: '請款「通過」、門市分配調好後，選哪一天出款、用公司哪個銀行帳戶付。\n到那天系統 10:00 會 LINE 提醒（跟支票同一批通知對象），並列在「帳單管理 → 💸 廠商出款」。\n分配合計跟請款金額不一樣不能排，先把分配調好。要改日期直接重設；按「取消排程」就回到沒排的狀態。',
   today: '列出出款日是這一天的，以及之前排了但還沒按「已出款」的（標「逾期」）。\n依出款銀行分組，一個帳戶匯出一個元大檔。',
   payee: '廠商收款帳號從哪裡來：①請款上指定的帳號 ②外部系統（市場部工務師等）帶來的帳號 ③廠商自己在廠商入口「我的資料」設的預設帳號。\n都沒有或格式不對（總行不是 3 碼、沒戶名）的不會放進匯出檔，請先到「廠商帳號管理」幫廠商補，或請廠商自己在廠商入口設定。',
-  export: '下載元大網銀「整批付款」Excel（V20130123 版，跟以前範本一樣），到元大企業網銀上傳。\n付款日期＝這一天；逾期的也一起用這天付。先勾選要付的再匯出；已經匯出過的會標「已匯出」，再匯一次會先問，避免重複付款。\n外幣的不會放進檔案，請照畫面上的帳號另外匯。',
+  export: '下載元大網銀「整批付款」Excel（V20130123 版，跟以前範本一樣），到元大企業網銀上傳。\n付款日期＝這一天；逾期的也一起用這天付。先勾選要付的再匯出；已經匯出過的會標「已匯出」，再匯一次會先問，避免重複付款。',
   paid: '銀行確認付款成功後，勾選那幾筆按「已出款」。\n這一步等於「標記已撥款」：會依門市分配自動產生帳單、進門市月報（列入哪個月看付款日與每月截止日）。',
   banks: '公司付款用的銀行帳戶。目前匯出格式只有元大。\n只有會計、主管能新增或修改；停用的帳戶不能再被選，但舊的排程照樣顯示。',
 };
@@ -168,7 +167,7 @@ export default function VendorPayoutPanel({ onOpenRequest, canManageBanks }) {
   useEffect(() => { load(); }, [load]);
 
   const inGroup = (g) => (day?.items || []).filter(it => (it.bank_id || null) === (g.bank_id || null));
-  const canExport = (it) => !it.fx && it.payee && !it.payee.problem && !(it.intermediary && it.intermediary.problem);
+  const canExport = (it) => it.payee && !it.payee.problem && !(it.intermediary && it.intermediary.problem);
   async function doExport(g) {
     const picked = inGroup(g).filter(it => sel[it.id] && canExport(it));
     if (!picked.length) return;
@@ -242,9 +241,8 @@ export default function VendorPayoutPanel({ onOpenRequest, canManageBanks }) {
                         <td>{it.payout_date}{it.overdue && <span style={{ color: '#c53030', fontSize: 11, marginLeft: 4 }}>逾期</span>}</td>
                         <td><button type="button" style={{ background: 'none', border: 'none', color: '#3182ce', cursor: 'pointer', padding: 0 }} onClick={() => onOpenRequest && onOpenRequest(it.id)}>{it.request_no}</button> {it.title}{it.exported_at && <span style={{ fontSize: 11, color: '#2d6a4f', marginLeft: 4 }}>已匯出</span>}{it.flow_note && <div style={{ fontSize: 12, color: '#4a5568' }}>{it.flow_note}</div>}</td>
                         <td>{it.vendor}</td>
-                        <td style={{ textAlign: 'right' }}>{it.fx && <div style={{ fontWeight: 600 }}>{CUR[it.fx.cur] || it.fx.cur} {Number(it.fx.amount).toLocaleString('en-US')}</div>}{it.fx ? '約 ' : ''}{money(it.amount)}</td>
-                        <td>{it.fx && it.payee ? <span>{it.payee.account_name}・{it.payee.bank_name}・{it.payee.account_no}<div style={{ fontSize: 12, color: '#9c4221' }}>外幣要另外匯，不放進元大檔</div></span>
-                          : !it.payee ? <span style={{ color: '#c53030' }}>⚠ 廠商沒有收款帳號</span>
+                        <td style={{ textAlign: 'right' }}>{money(it.amount)}</td>
+                        <td>{!it.payee ? <span style={{ color: '#c53030' }}>⚠ 廠商沒有收款帳號</span>
                           : it.payee.problem ? <span style={{ color: '#c53030' }}>⚠ {it.payee.problem}</span>
                           : <span>{it.payee.account_name}・{it.payee.bank_code}{it.payee.branch_code ? '-' + it.payee.branch_code : ''}・尾 {it.payee.account_no_tail}</span>}
                           {it.intermediary && <div style={{ fontSize: 12, color: it.intermediary.problem ? '#c53030' : '#2b6cb0' }}>＋中間商 {it.intermediary.name || ''} {money(it.intermediary.amount)}{it.intermediary.problem ? `（⚠ ${it.intermediary.problem}，這張先不會匯出）` : '（一起匯出）'}</div>}</td>
