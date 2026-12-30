@@ -114,7 +114,8 @@ function Detail({ open, ym, onBack }) {
     if (recv === 'issue') { note = window.prompt(`訂單 ${r.order_number} 的鏡框有什麼疑慮？（例：沒收到、不是這支）`, r.frame_recv_note || '') || ''; if (!note.trim()) return; }
     setBusy('bag' + r.id); try { await closingApi.checkBagReturn(sub.id, r.id, { recv, note }).then(unwrap); await load(); } catch (e) { setMsg('❌ ' + e.message); } setBusy('');
   };
-  const allOk = d.items.every((i) => (i.order_returns || []).every((r) => r.frame_recv === 'ok')) && d.items.every((i) => i.status === 'none' || i.check_status === 'ok') && ex.rows.every((r) => !r.receipt || r.receipt.status === 'approved');
+  const waiting = ex.rows.filter((r) => !r.receipt || !['approved', 'rejected'].includes(r.receipt.status)).length;   // 沒核對完不能通過（後端也擋）
+  const allOk = d.items.every((i) => (i.order_returns || []).every((r) => r.frame_recv === 'ok')) && d.items.every((i) => i.status === 'none' || i.check_status === 'ok');
   return (
     <div>
       <button style={{ ...S.btn, marginBottom: 10 }} onClick={onBack}>← 回列表</button>
@@ -132,9 +133,10 @@ function Detail({ open, ym, onBack }) {
         {canReview && sub.status !== 'approved' && (
           <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <button style={{ ...S.btn, background: '#6b46c1', color: '#fff' }} disabled={busy === 'status'} onClick={() => setStatus('reviewing')}>💾 暫存（清點中）</button>
-            <button style={{ ...S.btn, background: '#2f855a', color: '#fff' }} disabled={busy === 'status'} onClick={() => setStatus('approved')}>✅ 通過</button>
+            <button style={{ ...S.btn, background: '#2f855a', color: '#fff', opacity: waiting ? 0.5 : 1 }} disabled={busy === 'status' || waiting > 0} onClick={() => setStatus('approved')}>✅ 通過</button>
             <button style={{ ...S.btn, background: '#c53030', color: '#fff' }} disabled={busy === 'status'} onClick={() => setStatus('returned')}>↩️ 退回門市</button>
-            {!allOk && <span style={{ fontSize: 12, color: '#975a16' }}>還有項目沒勾「已收到」或支出憑證沒核對，仍可通過。</span>}
+            {waiting > 0 && <a href="#closing-expenses" style={{ fontSize: 13, color: '#c53030', fontWeight: 700 }}>門市支出還有 {waiting} 筆憑證沒核對，每一筆都要按「通過」或「不通過」才能通過整份 ↓</a>}
+            {!allOk && <span style={{ fontSize: 12, color: '#975a16' }}>還有項目沒勾「已收到」，仍可通過。</span>}
           </div>
         )}
         {msg && <div style={{ fontSize: 13, marginTop: 6, color: msg.startsWith('❌') ? '#c53030' : '#276749' }}>{msg}</div>}
